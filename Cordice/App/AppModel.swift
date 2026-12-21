@@ -625,6 +625,9 @@ final class AppModel {
                     stickerSetLink = StickerSetItem(set)
                 case .gifPack(let pack)?:
                     gifPackLink = pack
+                case .groupInvite?:
+                    // A group invite link: no screen for it on iOS yet.
+                    showToast("Приглашения в группы пока открываются в веб-версии")
                 case nil:
                     break
                 }
