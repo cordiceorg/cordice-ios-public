@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   screens:
-    runs-on: macos-26
+    # macos-26 runners are often short (jobs not picked up); macos-15 carries Xcode 26 too.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -27,8 +28,10 @@ jobs:
       - name: Tools (protoc, XcodeGen)
         run: |
           brew install protobuf xcodegen
+          ls -d /Applications/Xcode*.app
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
+          xcrun simctl list runtimes
 
       - uses: actions/cache@v6
         with:
