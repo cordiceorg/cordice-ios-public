@@ -29,7 +29,7 @@ jobs:
       - name: Tools (protoc, XcodeGen)
         env:
           PROTOC: "29.3"
-          XCODEGEN: "2.44.1"
+          XCODEGEN: "2.49.1"
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC/protoc-$PROTOC-osx-universal_binary.zip"
@@ -63,6 +63,9 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$udid"
 
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -project Cordice.xcodeproj -scheme Cordice -derivedDataPath build
+
       - name: Build (Debug, simulator)
         run: |
           set -o pipefail
@@ -74,7 +77,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             | tee build.log | grep -E "error:|warning: .*Demo|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Debug-iphonesimulator/Cordice.app
+          grep -q "BUILD SUCCEEDED" build.log
 
       - name: Build errors
         if: failure()
