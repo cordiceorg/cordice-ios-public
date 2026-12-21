@@ -128,10 +128,6 @@ private enum ChatConvSheet: Identifiable {
     var id: String {
         switch self {
         case .voiceText(let m): return "voice-text-\(m.id)"
-        case .editAlbum(let m):
-            ChatEditAlbumSheet(store: store, message: m)
-        case .forwardPhoto(let m, let i):
-            ChatForwardSheet(store: store, ids: [m.id], albumIndex: i)
         case .important(let m): return "important-\(m.id)"
         case .editAlbum(let m): return "edit-album-\(m.id)"
         case .forwardPhoto(let m, let i): return "forward-photo-\(m.id)-\(i)"
@@ -1618,6 +1614,10 @@ struct ChatConversationView: View {
                 store.replyTo = reply
             } : nil)
             .presentationDetents([.large, .medium])
+        case .editAlbum(let m):
+            ChatEditAlbumSheet(store: store, message: m)
+        case .forwardPhoto(let m, let i):
+            ChatForwardSheet(store: store, ids: [m.id], albumIndex: i)
         case .forward(let ids):
             ChatForwardSheet(store: store, ids: ids) { endSelection() }
         case .reactionPicker(let m):
