@@ -1,0 +1,17 @@
+# Which macOS runners pick up jobs and which Xcode they carry (by hand).
+name: Probe runners
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-14, macos-26, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers; uname -m
+          ls -d /Applications/Xcode*.app
