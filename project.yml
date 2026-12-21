@@ -151,12 +151,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.cordice.app
         PRODUCT_NAME: Cordice
         APS_ENVIRONMENT: development
-      configs:
-        Release:
-          APS_ENVIRONMENT: production
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Release:
+          APS_ENVIRONMENT: production
 
   # Turns the server's placeholder alert into «sender — text» (payload `p`): a communication
   # notification with the sender's photo, «Ответить» / «Прочитано», one thread per chat.
