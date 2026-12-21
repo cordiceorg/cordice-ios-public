@@ -181,6 +181,10 @@ struct RootView: View {
     }
 
     private func withAlerts(_ view: some View) -> some View {
+        withInvite(withAgeGate(withMiniAppNotice(withLoginAlerts(view))))
+    }
+
+    private func withLoginAlerts(_ view: some View) -> some View {
         @Bindable var app = app
         return view
         .sheet(item: Binding(
@@ -218,6 +222,11 @@ struct RootView: View {
         }
         // A bot's Mini App, the first time: someone else's app — or, for an official bot, a partner
         // service (like Wallet in Telegram), with links to its own terms and privacy policy.
+    }
+
+    private func withMiniAppNotice(_ view: some View) -> some View {
+        @Bindable var app = app
+        return view
         .alert(
             app.miniAppNotice.map { MiniAppNoticeText.title($0, profile: app.bots.profiles[$0.botID]) } ?? "",
             isPresented: Binding(get: { app.miniAppNotice != nil }, set: { if !$0 { app.miniAppNotice = nil } }),
@@ -234,6 +243,11 @@ struct RootView: View {
         } message: { request in
             Text(MiniAppNoticeText.message(request, profile: app.bots.profiles[request.botID]))
         }
+    }
+
+    private func withAgeGate(_ view: some View) -> some View {
+        @Bindable var app = app
+        return view
         .onReceive(NotificationCenter.default.publisher(for: .cordiceAgeGate).receive(on: DispatchQueue.main)) { n in
             ageGate = AgeGateAsk(hidden: (n.userInfo?["type"] as? String) == "AGE_RESTRICTED_HIDDEN")
         }
@@ -260,6 +274,11 @@ struct RootView: View {
                 .environment(app)
         }
         // An invite link (opened, scanned or typed): which server, how many people — then «Вступить».
+    }
+
+    private func withInvite(_ view: some View) -> some View {
+        @Bindable var app = app
+        return view
         .alert(
             app.pendingInvite.map { "Вступить в «\($0.server.name)»?" } ?? "",
             isPresented: Binding(get: { app.pendingInvite != nil }, set: { if !$0 { app.pendingInvite = nil } }),
