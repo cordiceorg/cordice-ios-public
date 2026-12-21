@@ -544,7 +544,7 @@ struct ChatComposerBar: View {
                 .contentTransition(.symbolEffect(.replace))
             Image(systemName: "chevron.up")
                 .font(.system(size: 11, weight: .bold))
-                .opacity(1 - progress * 0.8)
+                .opacity(1.0 - Double(progress) * 0.8)
                 .offset(y: -CGFloat(progress) * 4)
         }
         .foregroundStyle(progress > 0.55 ? Cd.accentInk : Cd.inkMuted)

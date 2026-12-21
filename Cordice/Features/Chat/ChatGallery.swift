@@ -144,7 +144,7 @@ struct ChatAlbumViewer: View {
         GeometryReader { geo in
             ZStack {
                 Color.black
-                    .opacity(1 - min(1, abs(pull) / (geo.size.height * 0.5)))
+                    .opacity(1.0 - Double(min(1, abs(pull) / (geo.size.height * 0.5))))
                     .ignoresSafeArea()
                 TabView(selection: $page) {
                     ForEach(entries) { entry in
