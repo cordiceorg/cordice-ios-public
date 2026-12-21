@@ -55,11 +55,12 @@ struct RootView: View {
     @State private var adultSheet = false
     private var updates: AppUpdates { AppUpdates.shared }
 
+    // Split in three: one modifier chain this long is more than the type checker manages in time.
     var body: some View {
-        @Bindable var app = app
-        // Read here (not only inside the bindings) so the body follows them.
-        let termsDue = app.phase == .signedIn && app.termsToAccept != nil
-        let problemDraft = ProblemReportCenter.shared.draft
+        withAlerts(withSheets(content))
+    }
+
+    private var content: some View {
         ZStack(alignment: .top) {
             switch app.phase {
             case .signedOut:
@@ -121,6 +122,14 @@ struct RootView: View {
         // Group headers in sentence case, never letter-spaced capitals (the web's --type-group).
         .textCase(nil)
         .id(app.appearanceRevision)
+    }
+
+    private func withSheets(_ view: some View) -> some View {
+        @Bindable var app = app
+        // Read here (not only inside the bindings) so the body follows them.
+        let termsDue = app.phase == .signedIn && app.termsToAccept != nil
+        let problemDraft = ProblemReportCenter.shared.draft
+        return view
         .fullScreenCover(item: Binding(
             get: { app.storyViewerUser.map(StoryOwner.init) },
             set: { app.storyViewerUser = $0?.id }
@@ -169,6 +178,11 @@ struct RootView: View {
             if phase == .signedIn { Task { await updates.check() } }
         }
         .animation(.easeInOut(duration: 0.24), value: updates.required)
+    }
+
+    private func withAlerts(_ view: some View) -> some View {
+        @Bindable var app = app
+        return view
         .sheet(item: Binding(
             get: { app.loginToken.map(LoginTokenItem.init) },
             set: { app.loginToken = $0?.id }
