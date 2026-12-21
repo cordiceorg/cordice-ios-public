@@ -18,6 +18,8 @@ configFiles:
 
 settings:
   base:
+    # Spelled out: newer XcodeGen leaves it empty for the framework and the extension (".appex").
+    PRODUCT_NAME: $(TARGET_NAME)
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     ENABLE_USER_SCRIPT_SANDBOXING: YES
