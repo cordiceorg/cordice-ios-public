@@ -1,0 +1,1065 @@
+// Cordice client API — `auth.*`, `account.*`, `users.*`.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+// ---------------------------------------------------------------- auth.*
+
+// Methods that work without authorization: requestCode, verify, register, refresh,
+// importAuthorization, checkUsername. A successful verify/register/importAuthorization
+// binds the connection to the session.
+service AuthService {
+  rpc RequestCode(RequestCodeRequest) returns (SentCode);
+  // Layer 24: the same code by the next channel of the cascade (`SentCode.next_channel`), once
+  // `SentCode.timeout_sec` has passed (docs/auth-and-regions.md §8.2).
+  rpc ResendCode(ResendCodeRequest) returns (SentCode);
+  rpc Verify(VerifyRequest) returns (Authorization);
+  rpc Register(RegisterRequest) returns (Authorization);
+  // Layer 9: the second sign-in step (≤ 5 tries per ticket, 10 minutes).
+  rpc CheckTwoFactor(CheckTwoFactorRequest) returns (Authorization);
+  // Layer 10: sign in by QR. The new device shows `cordice://login?token=…` as a QR code
+  // and polls `checkLoginToken` (every 2–3 s) until a signed-in device accepts it with
+  // `account.acceptLoginToken`. A token lives 2 minutes; ask for a new one after that.
+  rpc CreateLoginToken(CreateLoginTokenRequest) returns (LoginToken);
+  rpc CheckLoginToken(CheckLoginTokenRequest) returns (LoginTokenStatus);
+  // Rotates the refresh token. Reusing an old refresh token revokes the session.
+  rpc Refresh(RefreshRequest) returns (Authorization);
+  // Layer 24: native apps get a future auth token back (keep it, see RequestCodeRequest.logout_tokens).
+  rpc Logout(LogoutRequest) returns (LoggedOut);
+  // Authorizes this connection with an existing access token (TL
+  // `auth.importAuthorization`). The token is never put into the URL.
+  rpc ImportAuthorization(ImportAuthorizationRequest) returns (AuthorizedConnection);
+  // Binds this session to the device's key — a P-256 key made in the hardware store, never exported
+  // (docs/security/e2ee-chats.md §4). From then on connecting and refreshing need the key's proof,
+  // so copied app files can't continue the session. Once per session.
+  rpc BindDeviceKey(BindDeviceKeyRequest) returns (Empty);
+  rpc CheckUsername(CheckUsernameRequest) returns (UsernameCheck) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message RequestCodeRequest {
+  // Phone (`+998 90 123 45 67`, or 9 digits for Uzbekistan) or e-mail.
+  string destination = 1;
+  // Cloudflare Turnstile token. Required by servers with Turnstile on (the web client
+  // always; native apps once CORDICE_TURNSTILE_NATIVE is set) — missing or refused:
+  // VALIDATION_FAILED with field `captcha_token`; the client re-runs the widget.
+  optional string captcha_token = 2;
+  // The legal documents' version accepted with the checkbox on this first screen (16+ — or the
+  // region's `min_age` — and the documents). Kept with the attempt: `register` may then omit it.
+  optional string accepted_terms_version = 3;
+  // This device's name («Chrome · Windows», «Pixel 8»): the code page shows who asked.
+  optional string device_name = 4;
+  // Layer 24, native apps: the future auth tokens kept from earlier sign-ins and sign-outs (up to 20,
+  // newest first). One of this account's signs in without a code: `SentCode.authorization`.
+  repeated string logout_tokens = 5;
+}
+
+message ResendCodeRequest {
+  int64 challenge_id = 1;
+  optional string device_name = 2;
+}
+
+message LoggedOut {
+  // Native apps: sign in again without a code (Telegram's future_auth_token).
+  optional string future_auth_token = 1;
+}
+
+message SentCode {
+  int64 challenge_id = 1;
+  ContactKind channel = 2;
+  string destination_masked = 3;
+  int32 code_length = 4;
+  int32 expires_in_sec = 5;
+  int32 resend_after_sec = 6;
+  // Layer 6: the code is in the «Cordice» chat on the account's signed-in devices (like
+  // Telegram); `external_skipped`: SMS / e-mail did not go out — the chat is the only way.
+  bool in_app = 7;
+  bool external_skipped = 8;
+  // E-mail: the letter has no code, only a button to the code page — show «Проверьте почту:
+  // откройте письмо и нажмите „Получить код“» with the code field and «Отправить ещё раз».
+  bool link_sent = 9;
+  // The region's policy (docs/auth-and-regions.md §5): the consent's age and documents set.
+  int32 min_age = 10;
+  string legal_variant = 11;
+  // Layer 24, the cascade (Telegram's type / next_type / timeout): where this code went — "app"
+  // (the «Cordice» chat on a signed-in device), "sms" or "email"; the channel `auth.resendCode`
+  // will use (absent: none left, ask for a new code) and after how many seconds.
+  string delivered_via = 12;
+  optional string next_channel = 13;
+  int32 timeout_sec = 14;
+  // A future auth token matched: signed in (success, the connection is bound) or the second step
+  // (two_factor_required) without a code; nothing else here matters.
+  Authorization authorization = 15;
+}
+
+message DeviceInfo {
+  string name = 1;
+  Platform platform = 2;
+}
+
+message VerifyRequest {
+  int64 challenge_id = 1;
+  string code = 2;
+  DeviceInfo device = 3;
+}
+
+message RegisterRequest {
+  string registration_token = 1;
+  string display_name = 2;
+  string username = 3;
+  DeviceInfo device = 4;
+  // The version of the Terms, Community Guidelines and Privacy Policy the person accepted
+  // with the checkbox (e.g. "2026-11"); required — no account without it — unless it was sent
+  // with `requestCode` already (the new order, docs/auth-and-regions.md §2.5).
+  string accepted_terms_version = 5;
+}
+
+message RefreshRequest {
+  string refresh_token = 1;
+  // A session bound to a device key: the proof for the purpose "refresh".
+  optional DeviceProof proof = 2;
+}
+
+// The holder of a session's device key signs (ECDSA P-256, SHA-256; DER or raw r‖s)
+// "cordice-session-v1|<session_id>|<purpose>|<signed_at_ms>", within 2 minutes of the server's clock.
+message DeviceProof {
+  int64 signed_at_ms = 1;
+  bytes signature = 2;
+}
+
+message BindDeviceKeyRequest {
+  // SPKI DER of the P-256 public key.
+  bytes public_key = 1;
+  // Made with that key for the purpose "bind".
+  DeviceProof proof = 2;
+}
+
+message LogoutRequest {}
+
+message ImportAuthorizationRequest {
+  string access_token = 1;
+  // A session bound to a device key: the proof for the purpose "connect".
+  optional DeviceProof proof = 2;
+}
+
+// TL `auth.Authorization`.
+message Authorization {
+  oneof kind {
+    AuthorizationSuccess success = 1;
+    AuthorizationSignUpRequired sign_up_required = 2;
+    // Layer 9: two-step verification is on — `auth.checkTwoFactor` with this ticket.
+    AuthorizationTwoFactorRequired two_factor_required = 3;
+  }
+}
+
+message AuthorizationTwoFactorRequired {
+  string ticket = 1;
+  int32 expires_in_sec = 2;
+}
+
+message CheckTwoFactorRequest {
+  string ticket = 1;
+  // 6 digits from the authenticator app, or a backup code («xxxx-xxxx»).
+  string code = 2;
+}
+
+message AuthorizationSuccess {
+  int64 session_id = 1;
+  string access_token = 2;
+  int64 access_expires_at_ms = 3;
+  // Omitted for web clients (platform WEB): they keep the refresh token in an
+  // httpOnly cookie and refresh over HTTPS (`POST /api/v1/auth/refresh`).
+  optional string refresh_token = 4;
+  int64 refresh_expires_at_ms = 5;
+  User user = 6;
+  // Account pts at login: start following updates from here.
+  int64 pts = 7;
+  // Layer 24, native apps: keep it (up to 20) for RequestCodeRequest.logout_tokens.
+  optional string future_auth_token = 8;
+  // This device (E2EE: the MLS leaf is the device; docs/security/e2ee-chats.md §3).
+  int64 device_id = 9;
+}
+
+message AuthorizationSignUpRequired {
+  string registration_token = 1;
+  int32 expires_in_sec = 2;
+  repeated string suggestions = 3;
+}
+
+message AuthorizedConnection {
+  User user = 1;
+  int64 session_id = 2;
+  int64 device_id = 3;
+  int64 pts = 4;
+}
+
+message CheckUsernameRequest {
+  optional string username = 1;
+  optional string display_name = 2;
+}
+
+message UsernameCheck {
+  optional string username = 1;
+  optional bool available = 2;
+  optional string problem = 3;
+  repeated string suggestions = 4;
+}
+
+// ---------------------------------------------------------------- account.*
+
+service AccountService {
+  // Layer 10: the device scanning a sign-in QR code — what asks to sign in, then yes.
+  rpc GetLoginToken(LoginTokenRef) returns (LoginTokenInfo) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AcceptLoginToken(LoginTokenRef) returns (Empty);
+  // Layer 9: two-step verification. Connect an app: `setupTotp` (secret + otpauth link for the
+  // QR), then `enableTotp` with a code from it — the first time it also returns 10 one-time
+  // backup codes (changing the app returns none). Turning it off: a code from the app or a
+  // backup code. New backup codes: a code from the app.
+  rpc GetTwoFactor(GetTwoFactorRequest) returns (TwoFactorStatus) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetupTotp(SetupTotpRequest) returns (TotpSetup);
+  rpc EnableTotp(TwoFactorCodeRequest) returns (BackupCodes);
+  rpc DisableTwoFactor(TwoFactorCodeRequest) returns (Empty);
+  rpc RegenerateBackupCodes(TwoFactorCodeRequest) returns (BackupCodes);
+  // Layer 24: no authenticator and no backup codes — from a confirmed session. The first call starts
+  // a 7-day wait (state "waiting", reset_at_ms); a call after it turns the second step off ("done").
+  rpc ResetTwoFactor(ResetTwoFactorRequest) returns (TwoFactorReset);
+  rpc DeclineTwoFactorReset(DeclineTwoFactorResetRequest) returns (Empty);
+  // Layer 24: «Это вы?» about a new sign-in (Session.unconfirmed): yes confirms, no ends it.
+  rpc ConfirmSession(ConfirmSessionRequest) returns (Empty);
+  // Layer 24: a message with a login code from the «Cordice» chat was forwarded or screenshotted —
+  // every open code of the account stops working.
+  rpc InvalidateSignInCodes(InvalidateSignInCodesRequest) returns (Empty);
+  rpc GetMe(GetMeRequest) returns (Me) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateProfile(UpdateProfileRequest) returns (User) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 15: the nameplates one can wear.
+  rpc GetNameplates(GetNameplatesRequest) returns (NameplateList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetSessions(GetSessionsRequest) returns (SessionList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Terminates one session (TL `account.resetAuthorization`).
+  rpc ResetSession(ResetSessionRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Terminates all other sessions.
+  rpc ResetOtherSessions(ResetOtherSessionsRequest) returns (ResetSessionsResult) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Presence of this connection: online / idle / dnd / invisible (layer 2; others see
+  // OFFLINE) / offline.
+  rpc UpdateStatus(UpdateStatusRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // ---- layer 2 ----
+
+  rpc GetPrivacy(GetPrivacyRequest) returns (PrivacySettings) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetPrivacy(PrivacySettings) returns (PrivacySettings) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Emoji + text ≤ 60 characters, optional expiry (≤ 30 days); both empty = clear.
+  rpc SetCustomStatus(SetCustomStatusRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Registers this device for push (Web Push subscription or FCM / APNs token).
+  rpc RegisterPush(RegisterPushRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc UnregisterPush(UnregisterPushRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetNotifySettings(GetNotifySettingsRequest) returns (NotifySettings) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateNotifySettings(NotifySettings) returns (NotifySettings) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Per-chat level (DM, group, server channel) and mute-until.
+  rpc SetChatNotify(SetChatNotifyRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 18: «важные» posts of a muted chat — keywords and post kinds that still come with sound.
+  rpc GetImportantRule(GetImportantRuleRequest) returns (ImportantRule) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // No keywords and no kinds removes the rule.
+  rpc SetImportantRule(ImportantRule) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Server-wide level; without `level` the server falls back to the default.
+  rpc SetServerNotify(SetServerNotifyRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 6: my server-wide and per-channel levels (what SetServerNotify / SetChatNotify on
+  // a channel stored), to show them after a reload.
+  rpc GetNotifyOverrides(GetNotifyOverridesRequest) returns (NotifyOverrideList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Account deletion: a code to the phone (or e-mail) → schedule with server handovers
+  // → deleted after 14 days unless cancelled (logging in cancels it too).
+  rpc RequestDeletionCode(RequestDeletionCodeRequest) returns (ActionCodeSent);
+  rpc ScheduleDeletion(ScheduleDeletionRequest) returns (AccountDeletion);
+  rpc CancelDeletion(CancelDeletionRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetDeletion(GetDeletionRequest) returns (AccountDeletionState) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The legal documents: which version is in force and whether I accepted it. When
+  // `needs_acceptance`, clients show the consent screen again and call AcceptTerms.
+  rpc GetTerms(GetTermsRequest) returns (TermsStatus) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AcceptTerms(AcceptTermsRequest) returns (TermsStatus) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // A copy of my data: a ZIP (JSON + my files) prepared in the background; a download link
+  // valid 7 days. One request per day; asking again while one is pending returns it.
+  rpc ExportData(ExportDataRequest) returns (DataExport);
+  rpc GetDataExport(GetDataExportRequest) returns (DataExport) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Changing the phone / e-mail: new value → code from the current one → code from the
+  // new one → done (the current value is notified).
+  rpc StartIdentityChange(StartIdentityChangeRequest) returns (IdentityChange);
+  rpc ConfirmOldIdentity(ConfirmIdentityRequest) returns (IdentityChange);
+  rpc ConfirmNewIdentity(ConfirmIdentityRequest) returns (IdentityChange);
+
+  // ---- layer 25: settings like Telegram (docs/design/settings.md) ----
+
+  // Replaces both exception lists of one rule (up to 500 people each; one person in one list).
+  // Returns all settings with the exceptions.
+  rpc SetPrivacyExceptions(SetPrivacyExceptionsRequest) returns (PrivacySettings) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // «Сбросить все уведомления»: chat types back to on with text, every chat / server / channel
+  // level removed, servers back to «только упоминания». Quiet hours and the rest stay.
+  rpc ResetNotifySettings(ResetNotifySettingsRequest) returns (NotifySettings) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // «Автоматически завершать сеансы»: 7, 30, 90 or 180 days without use (default 180).
+  rpc SetSessionTtl(SetSessionTtlRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // My birthday (absent = clear). Changes are limited (3 a year) and can't turn a minor into an
+  // adult (BIRTHDAY_CHANGE_FORBIDDEN); the age must be at least the region's minimum.
+  rpc SetBirthday(SetBirthdayRequest) returns (Me) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // «Удалить аккаунт, если я не захожу»: 1, 3, 6 or 12 months (default 12). A week before, a
+  // warning comes by e-mail and in the «Cordice» chat; then deletion is scheduled the usual way
+  // (14 days, signing in cancels it).
+  rpc GetAccountTtl(GetAccountTtlRequest) returns (AccountTtl) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetAccountTtl(AccountTtl) returns (AccountTtl) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The interface language: ru, en or uz (BCP 47 base). Used for what the server writes (service
+  // messages, e-mails) where it has the text; returned in Me.lang_code.
+  rpc SetLanguage(SetLanguageRequest) returns (Me) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message SetPrivacyExceptionsRequest {
+  PrivacyRule rule = 1;
+  // «Всегда разрешать».
+  repeated int64 allow_ids = 2;
+  // «Никогда не разрешать».
+  repeated int64 deny_ids = 3;
+}
+
+message ResetNotifySettingsRequest {}
+
+message SetSessionTtlRequest {
+  int32 days = 1;
+}
+
+message SetBirthdayRequest {
+  // Absent = remove the birthday (an adult confirmation already given stays).
+  optional Birthday birthday = 1;
+  // Others see only the day and month.
+  bool hide_year = 2;
+}
+
+message GetAccountTtlRequest {}
+
+message AccountTtl {
+  // 1, 3, 6 or 12.
+  int32 months = 1;
+}
+
+message SetLanguageRequest {
+  string lang_code = 1;
+}
+
+message GetPrivacyRequest {}
+
+message SetCustomStatusRequest {
+  optional string emoji = 1;
+  optional string text = 2;
+  optional int64 expires_at_ms = 3;
+}
+
+enum PushKind {
+  PUSH_KIND_UNSPECIFIED = 0;
+  PUSH_KIND_WEBPUSH = 1;
+  PUSH_KIND_FCM = 2;
+  PUSH_KIND_APNS = 3;
+  // iOS PushKit (VoIP) token: only incoming calls are sent to it (CallKit rings at once,
+  // also when the app is not running). Register it next to the regular APNs token.
+  PUSH_KIND_APNS_VOIP = 4;
+}
+
+message RegisterPushRequest {
+  PushKind kind = 1;
+  // Web Push endpoint URL, or the FCM / APNs token.
+  string endpoint = 2;
+  // Web Push only: `p256dh` (65 bytes) and `auth` (16 bytes) of the subscription.
+  optional bytes p256dh = 3;
+  optional bytes auth = 4;
+  // APNs development environment.
+  bool sandbox = 5;
+}
+
+message UnregisterPushRequest {
+  string endpoint = 1;
+}
+
+message GetNotifySettingsRequest {}
+
+message SetChatNotifyRequest {
+  int64 conversation_id = 1;
+  NotifyLevel level = 2;
+  optional int64 muted_until_ms = 3;
+  // Layer 25: drop this chat's own level (remove the exception) — it follows its type again;
+  // `level` is ignored. A DM / group / broadcast with its own level is an exception (listed by
+  // account.getNotifyOverrides with scope dm / group / broadcast).
+  bool use_default = 4;
+}
+
+message GetImportantRuleRequest {
+  int64 conversation_id = 1;
+}
+
+message ImportantRule {
+  int64 conversation_id = 1;
+  // Lower-case; a word matches its forms by prefix (4+ letters), a phrase by containment.
+  repeated string keywords = 2;
+  // text, photo, video, voice, round, music, file, sticker, gif, link, poll, story.
+  repeated string kinds = 3;
+}
+
+message GetNotifyOverridesRequest {
+  // Layer 25: `dm`, `group`, `broadcast` (chats with their own level), `server` (server-wide and
+  // channel levels), `all`. Absent = `server` (what older clients expect).
+  optional string scope = 1;
+}
+
+message NotifyOverride {
+  // `server` or `channel` (a server channel); layer 25 also `dm`, `group`, `broadcast` — then
+  // `scope_id` is the conversation.
+  string scope = 1;
+  int64 scope_id = 2;
+  NotifyLevel level = 3;
+  optional int64 muted_until_ms = 4;
+}
+
+message NotifyOverrideList {
+  repeated NotifyOverride overrides = 1;
+}
+
+message SetServerNotifyRequest {
+  int64 server_id = 1;
+  optional NotifyLevel level = 2;
+  optional int64 muted_until_ms = 3;
+}
+
+message RequestDeletionCodeRequest {}
+
+message ActionCodeSent {
+  int64 challenge_id = 1;
+  string destination_masked = 2;
+  int32 expires_in_sec = 3;
+}
+
+// What happens to an owned server on the deletion day.
+message ServerHandover {
+  int64 server_id = 1;
+  // New owner (a member) …
+  optional int64 transfer_to = 2;
+  // … or delete the server.
+  bool delete = 3;
+}
+
+message ScheduleDeletionRequest {
+  int64 challenge_id = 1;
+  string code = 2;
+  repeated ServerHandover handover = 3;
+}
+
+message AccountDeletion {
+  int64 requested_at_ms = 1;
+  int64 scheduled_for_ms = 2;
+  repeated ServerHandover handover = 3;
+}
+
+message CancelDeletionRequest {}
+
+message GetDeletionRequest {}
+
+message ExportDataRequest {}
+message GetDataExportRequest {}
+
+message DataExport {
+  // none | pending (queued or being built) | ready | failed | expired
+  string status = 1;
+  optional int64 requested_at_ms = 2;
+  optional int64 ready_at_ms = 3;
+  // The link stops working at this time (ready + 7 days).
+  optional int64 expires_at_ms = 4;
+  // status = ready: an absolute https link to the ZIP; whoever has it can download it.
+  optional string download_url = 5;
+  int64 size_bytes = 6;
+  // status = pending: another request is possible at this time (ms).
+  optional int64 next_allowed_at_ms = 7;
+}
+
+message AccountDeletionState {
+  optional AccountDeletion deletion = 1;
+  // Days between scheduling and deletion (the server's grace period, 14).
+  int32 grace_days = 2;
+}
+
+message GetTermsRequest {}
+
+message AcceptTermsRequest {
+  string version = 1;
+}
+
+message TermsStatus {
+  string current_version = 1;
+  // What I accepted last; absent for accounts made before consent was recorded.
+  optional string accepted_version = 2;
+  optional int64 accepted_at_ms = 3;
+  bool needs_acceptance = 4;
+}
+
+message StartIdentityChangeRequest {
+  // New phone number or e-mail.
+  string destination = 1;
+}
+
+message ConfirmIdentityRequest {
+  int64 change_id = 1;
+  string code = 2;
+}
+
+message IdentityChange {
+  int64 change_id = 1;
+  ContactKind kind = 2;
+  // old (code sent to the current value) | new (code sent to the new value) | done
+  string step = 3;
+  optional string old_masked = 4;
+  string new_masked = 5;
+  // step = done: how many other sessions are still signed in — the client offers to end
+  // them (a changed phone / e-mail is often a recovered account).
+  uint32 other_sessions = 6;
+}
+
+message GetMeRequest {}
+
+message Me {
+  User user = 1;
+  repeated Identity identities = 2;
+  // Layer 25: my birthday (with the year, whoever sees it) and whether others see the year.
+  optional Birthday birthday = 3;
+  // Layer 25: the language set with account.setLanguage (absent = never set; the server uses ru).
+  optional string lang_code = 4;
+  // Layer 25: others see my birthday without the year.
+  bool birthday_hide_year = 5;
+}
+
+message UpdateProfileRequest {
+  optional string display_name = 1;
+  optional string username = 2;
+  // Empty string clears the field.
+  optional string bio = 3;
+  // Empty string clears the field.
+  optional string status_text = 4;
+  optional int32 avatar_color = 5;
+  // Layer 15: a nameplate from account.getNameplates (0 — none).
+  optional int64 nameplate_id = 6;
+  // Layer 15: wear this server's tag (I must be a member and it must have one; 0 — none).
+  optional int64 tag_server_id = 7;
+}
+
+message GetNameplatesRequest {}
+
+message NameplateList {
+  repeated Nameplate nameplates = 1;
+}
+
+message GetSessionsRequest {}
+
+message SessionList {
+  repeated Session sessions = 1;
+  // Layer 25: sessions unused this long end by themselves (account.setSessionTtl). 0 from older
+  // servers.
+  int32 session_ttl_days = 2;
+}
+
+message ResetSessionRequest {
+  int64 session_id = 1;
+}
+
+message ResetOtherSessionsRequest {}
+
+message ResetSessionsResult {
+  int64 revoked = 1;
+}
+
+message UpdateStatusRequest {
+  PresenceStatus status = 1;
+}
+
+// ---------------------------------------------------------------- users.*
+
+service UsersService {
+  rpc GetByUsername(GetByUsernameRequest) returns (User) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetUser(GetUserRequest) returns (User) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 2: presence, custom status and rounded «был в сети» of up to 100 users, as
+  // the caller may see them.
+  rpc GetPresence(GetPresenceRequest) returns (PresenceList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 10: people by the start of their @username or name (≥ 2 characters), my
+  // contacts first. Blocked people and bots are left out.
+  rpc Search(SearchUsersRequest) returns (UserList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Several @names (docs/design/multi-usernames.md): every name the owner holds, hidden ones too —
+  // mine, or a bot / channel / server I administer (`owner`). There is deliberately no method that
+  // GIVES a name: extra names are only bought in the Name Market.
+  rpc GetMyUsernames(GetMyUsernamesRequest) returns (OwnedUsernames) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Show or hide an extra name (a hidden one isn't found and its link leads nowhere). At most 10
+  // shown; at most 10 changes of the set a day (show, hide, order, primary).
+  rpc SetUsernameActive(SetUsernameActiveRequest) returns (OwnedUsernames);
+  // The listed extras first, in this order; the rest keep theirs after them.
+  rpc ReorderUsernames(ReorderUsernamesRequest) returns (OwnedUsernames);
+  // A new primary name (free); the old one can't be taken by anyone else for 14 days. Empty: a
+  // channel or a server drops its address.
+  rpc SetPrimaryUsername(SetPrimaryUsernameRequest) returns (OwnedUsernames);
+}
+
+// Whose names: absent — mine.
+message UsernameOwner {
+  oneof owner {
+    int64 bot_id = 1;
+    int64 channel_id = 2;
+    int64 server_id = 3;
+  }
+}
+
+message GetMyUsernamesRequest {
+  UsernameOwner owner = 1;
+}
+
+message SetUsernameActiveRequest {
+  string username = 1;
+  bool active = 2;
+  UsernameOwner owner = 3;
+}
+
+message ReorderUsernamesRequest {
+  repeated string usernames = 1;
+  UsernameOwner owner = 2;
+}
+
+message SetPrimaryUsernameRequest {
+  string username = 1;
+  UsernameOwner owner = 2;
+}
+
+message OwnedUsername {
+  // Without `@`.
+  string username = 1;
+  bool primary = 2;
+  bool active = 3;
+  // base (the primary) | collectible (bought in the Name Market).
+  string source = 4;
+  int32 position = 5;
+  int64 acquired_at_ms = 6;
+  // Resale through the market possible from then on (market stage 2); absent for the primary.
+  optional int64 transferable_from_ms = 7;
+}
+
+message OwnedUsernames {
+  // The primary first, then the extras in order.
+  repeated OwnedUsername usernames = 1;
+  int32 changes_left_today = 2;
+  int32 max_active = 3;
+  int32 max_owned = 4;
+}
+
+message SearchUsersRequest {
+  string query = 1;
+  // 1–50, default 20.
+  optional uint32 limit = 2;
+}
+
+message GetPresenceRequest {
+  repeated int64 user_ids = 1;
+}
+
+message PresenceList {
+  repeated UserPresence presence = 1;
+}
+
+message GetByUsernameRequest {
+  string username = 1;
+}
+
+message GetUserRequest {
+  int64 user_id = 1;
+}
+
+// ---------------------------------------------------------------- bots.*
+// My bots (Bot API, like Telegram's @BotFather). The bot program itself talks HTTP:
+// /api/v1/bot/<token>/<method> in the shape of Telegram's Bot API (docs/bots.md).
+
+service BotsService {
+  rpc CreateBot(CreateBotRequest) returns (CreatedBot);
+  rpc GetMyBots(GetMyBotsRequest) returns (UserList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A new token; the old one stops working at once.
+  rpc RegenerateBotToken(BotRequest) returns (BotToken);
+  rpc DeleteBot(BotRequest) returns (Empty);
+  // Layer 12: a bot's profile, commands and menu button (the owner also sees the webhook).
+  rpc GetBotInfo(BotRequest) returns (BotInfo) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 12: every bot in a chat with its keyboard there (a DM with a bot: one).
+  rpc GetChatBots(GetChatBotsRequest) returns (BotInfoList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 12: the owner changes the profile (like @BotFather); unset fields stay.
+  rpc EditBot(EditBotRequest) returns (BotInfo);
+  // Layer 12: an inline `callback_data` button was pressed; waits ≤ 10 s for the bot's answer.
+  rpc PressButton(PressButtonRequest) returns (BotCallbackAnswer);
+  // Layer 12: the signed address to open a Mini App with (launch parameters in the fragment).
+  rpc RequestWebView(RequestWebViewRequest) returns (WebView);
+  // Layer 12: a Mini App opened from a reply-keyboard button sends data to the bot.
+  rpc SendWebViewData(SendWebViewDataRequest) returns (Empty);
+  // The bots in my attachment menu (the composer's paperclip, like Telegram's attach menu bots):
+  // the ones I added and the default (official) ones I did not remove.
+  rpc GetAttachMenuBots(GetAttachMenuBotsRequest) returns (AttachMenuBotList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Add a bot to my attachment menu or remove it (Telegram's toggleBotInAttachMenu).
+  rpc ToggleAttachMenuBot(ToggleAttachMenuBotRequest) returns (Empty);
+  // A Mini App's `web_app_invoke_custom_method` (Telegram's bots.invokeWebViewCustomMethod):
+  // CloudStorage — getStorageValues / saveStorageValue / deleteStorageValues / getStorageKeys.
+  rpc InvokeWebViewCustomMethod(InvokeWebViewCustomMethodRequest) returns (WebViewCustomMethodResult);
+}
+
+message CreateBotRequest {
+  string display_name = 1;
+  // Must end with «bot».
+  string username = 2;
+}
+
+message CreatedBot {
+  User bot = 1;
+  // Shown once; only its hash is stored.
+  string token = 2;
+}
+
+message GetMyBotsRequest {}
+
+message BotRequest {
+  int64 bot_id = 1;
+}
+
+message BotToken {
+  string token = 1;
+}
+
+message GetChatBotsRequest {
+  int64 conversation_id = 1;
+}
+
+message BotInfoList {
+  repeated BotInfo bots = 1;
+}
+
+message BotCommandList {
+  repeated BotCommand commands = 1;
+}
+
+message EditBotRequest {
+  int64 bot_id = 1;
+  optional string display_name = 2;
+  optional string description = 3;
+  optional string about = 4;
+  optional BotCommandList commands = 5;
+  // Set with `kind` unset: back to the default (commands).
+  optional MenuButton menu_button = 6;
+  // The attachment menu: chat types its Mini App opens from (empty list: off).
+  optional AttachMenuChatTypes attach_menu = 7;
+}
+
+message AttachMenuChatTypes {
+  // private (a DM with a person) | bot (a DM with another bot) | group | channel.
+  repeated string chat_types = 1;
+}
+
+message GetAttachMenuBotsRequest {}
+
+message AttachMenuBot {
+  User bot = 1;
+  // Where it may be opened: private | bot | group | channel.
+  repeated string chat_types = 2;
+  // The «официальный» mark (set by Cordice staff).
+  bool official = 3;
+  // In everyone's menu by default (removing it hides it for me).
+  bool by_default = 4;
+}
+
+message AttachMenuBotList {
+  repeated AttachMenuBot bots = 1;
+}
+
+message ToggleAttachMenuBotRequest {
+  int64 bot_id = 1;
+  bool enabled = 2;
+}
+
+message InvokeWebViewCustomMethodRequest {
+  int64 bot_id = 1;
+  string method = 2;
+  // The method's params as JSON (an object).
+  string params_json = 3;
+}
+
+// Either the result (JSON) or the error the app gets (KEY_INVALID, STORAGE_FULL…).
+message WebViewCustomMethodResult {
+  string result_json = 1;
+  string error = 2;
+}
+
+message PressButtonRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  string data = 3;
+}
+
+// Nothing set: the bot did not answer in time (just stop the spinner).
+message BotCallbackAnswer {
+  optional string text = 1;
+  // Show `text` in a dialog instead of a toast.
+  bool alert = 2;
+  // Open this link (a crdc.xyz link may open a Mini App).
+  optional string url = 3;
+}
+
+enum WebViewSource {
+  WEB_VIEW_SOURCE_UNSPECIFIED = 0;
+  // The menu button (MenuButtonWebApp).
+  WEB_VIEW_SOURCE_MENU = 1;
+  // An inline button (InlineButton.web_app_url): needs conversation_id + message_id.
+  WEB_VIEW_SOURCE_INLINE_BUTTON = 2;
+  // A reply-keyboard button (KeyboardButton.web_app_url): needs conversation_id.
+  WEB_VIEW_SOURCE_KEYBOARD_BUTTON = 3;
+  // A link crdc.xyz/<bot>?startapp=<param>: the menu button's app, no chat needed.
+  WEB_VIEW_SOURCE_LINK = 4;
+  // The attachment menu (the composer's paperclip): the bot's main app opened in
+  // conversation_id, which the bot need not be in. initData carries `receiver` (the other person
+  // of a private chat), chat_type, chat_instance and a query_id for answerWebAppQuery.
+  WEB_VIEW_SOURCE_ATTACH_MENU = 5;
+}
+
+message RequestWebViewRequest {
+  int64 bot_id = 1;
+  WebViewSource source = 2;
+  // The address the button carries (MENU / LINK: may be empty — the bot's main app).
+  string url = 3;
+  optional int64 conversation_id = 4;
+  optional int64 message_id = 5;
+  optional string start_param = 6;
+}
+
+// Open `url` (it already carries tgWebAppData / tgWebAppVersion / tgWebAppStartParam in the
+// fragment; the client adds tgWebAppPlatform and tgWebAppThemeParams).
+message WebView {
+  string url = 1;
+  // The bot can answer it with answerWebAppQuery (MENU / INLINE_BUTTON in a chat).
+  optional string query_id = 2;
+  // KEYBOARD_BUTTON: the app may send data back with bots.sendWebViewData.
+  bool can_send_data = 3;
+}
+
+message SendWebViewDataRequest {
+  int64 bot_id = 1;
+  int64 conversation_id = 2;
+  // The text of the keyboard button that opened the app.
+  string button_text = 3;
+  // ≤ 4096 bytes.
+  string data = 4;
+}
+
+// ---------------------------------------------------------------- layer 9: two-step verification
+
+message GetTwoFactorRequest {}
+
+message TwoFactorStatus {
+  bool enabled = 1;
+  int32 backup_codes_left = 2;
+  optional int64 enabled_at_ms = 3;
+  // Layer 24: a reset without the app is pending and happens then (unless declined).
+  optional int64 reset_at_ms = 4;
+}
+
+message ResetTwoFactorRequest {}
+message DeclineTwoFactorResetRequest {}
+message TwoFactorReset {
+  // "waiting" | "done"
+  string state = 1;
+  optional int64 reset_at_ms = 2;
+}
+
+message ConfirmSessionRequest {
+  int64 session_id = 1;
+  bool confirmed = 2;
+}
+
+message InvalidateSignInCodesRequest {}
+
+message SetupTotpRequest {}
+
+message TotpSetup {
+  // Base32, for typing in by hand.
+  string secret = 1;
+  // otpauth://totp/… for the QR code.
+  string uri = 2;
+}
+
+message TwoFactorCodeRequest {
+  string code = 1;
+}
+
+message BackupCodes {
+  repeated string codes = 1;
+}
+
+// ---------------------------------------------------------------- layer 10: sign-in by QR
+
+message CreateLoginTokenRequest {
+  DeviceInfo device = 1;
+}
+
+message LoginToken {
+  string token = 1;
+  // What to put into the QR code.
+  string url = 2;
+  int32 expires_in_sec = 3;
+}
+
+message CheckLoginTokenRequest {
+  string token = 1;
+}
+
+message LoginTokenStatus {
+  // `pending` — not scanned yet; `scanned` — a signed-in device opened the code
+  // (account.getLoginToken) and the user is confirming there, `device` names it; `expired`;
+  // `accepted` — `authorization` holds the new session (once; later checks say `expired`).
+  string state = 1;
+  optional Authorization authorization = 2;
+  // `scanned`: the name of the device that scanned the code («iPhone 15 Pro»).
+  optional string device = 3;
+}
+
+message LoginTokenRef {
+  string token = 1;
+}
+
+message LoginTokenInfo {
+  string device_name = 1;
+  Platform platform = 2;
+  optional string ip = 3;
+  optional string city = 4;
+  int32 expires_in_sec = 5;
+}
+
+// ---------------------------------------------------------------- help.*
+
+// Layer 24 (docs/auth-and-regions.md §8.4). Both work without authorization.
+service HelpService {
+  // Countries for the phone field (Telegram's help.getCountriesList): masks and lengths from the
+  // server's own libphonenumber metadata. Send the last `hash`: an unchanged list answers
+  // not_modified with no countries.
+  rpc GetCountriesList(GetCountriesListRequest) returns (CountriesList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The IP's country (from the edge) — only the phone field's default, never the account's region.
+  rpc GetNearestCountry(GetNearestCountryRequest) returns (NearestCountry) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetCountriesListRequest {
+  // ru | en | uz
+  string lang_code = 1;
+  uint32 hash = 2;
+}
+
+message Country {
+  string iso2 = 1;
+  string name = 2;
+  string default_name = 3;
+  // Without «+».
+  string calling_code = 4;
+  // The national part of a mobile number: "XX XXX XX XX".
+  optional string pattern = 5;
+  // Shared calling codes (+7, +1): a regex of what this country's national numbers start with.
+  optional string leading_digits = 6;
+  bool main_for_code = 7;
+  repeated uint32 lengths = 8;
+  // Not offered in the list (registration closed there).
+  bool hidden = 9;
+}
+
+message CountriesList {
+  repeated Country countries = 1;
+  uint32 hash = 2;
+  bool not_modified = 3;
+}
+
+message GetNearestCountryRequest {}
+
+message NearestCountry {
+  // ISO 3166-1 alpha-2; empty when unknown.
+  string country = 1;
+}

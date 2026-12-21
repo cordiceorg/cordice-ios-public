@@ -1,0 +1,308 @@
+// Cordice client API — wire envelope and connection setup.
+//
+// One WebSocket (`wss://gw.cordice.org/rpc`, subprotocol `cordice.rpc.v1`), binary
+// frames only; every WebSocket message is exactly one serialized `RpcFrame`.
+// See server/docs/rpc.md for the full protocol description.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+import "cordice/v1/updates.proto";
+
+// Schema version ("layer", as in TL). The highest value is the layer this schema
+// describes; servers accept a range of layers (see ConnectionConfig).
+// Never renumber; add SCHEMA_LAYER_<n+1> when a breaking semantic change ships.
+enum SchemaLayer {
+  SCHEMA_LAYER_UNSPECIFIED = 0;
+  SCHEMA_LAYER_1 = 1;
+  // contacts.*, presence (invisible, custom status, users.getPresence), server
+  // structure updates with per-server pts (servers.getDifference), notifications,
+  // moderation.*, account deletion and phone/e-mail change, upload.getQuota.
+  SCHEMA_LAYER_2 = 2;
+  // Unread / mention counters and read receipts (Membership, Channel, UpdateReadHistory,
+  // UpdateReadOutbox), pins, forwards, reply previews, message search, server
+  // administration over RPC (channels.*, roles.*, members.*, invites.*), voice presence
+  // (voice.join/leave/updateState/getStates, UpdateVoiceState, LiveKit webhook).
+  // Changed meaning: the ephemeral layer-3 constructors (UpdateReadOutbox,
+  // UpdateVoiceState) are not pushed to layer ≤ 2 connections. Sequenced ones
+  // (UpdatePinnedMessage) still are: they carry pts, and skipping them would open gaps.
+  SCHEMA_LAYER_3 = 3;
+  // Calls with signalling (calls.start/accept/decline/hangup/getActive, UpdateCall,
+  // a service message with the call record), voice moderation (voice.moderate), stages
+  // (stages.start/update/end, voice.raiseHand, voice.setSpeaker, UpdateStage,
+  // ServerFull.stages), VoiceState.server_deaf / suppressed / hand_raised_at_ms.
+  // UpdateCall and UpdateStage are ephemeral and not pushed to layer ≤ 3 connections.
+  SCHEMA_LAYER_4 = 4;
+  // Chats: voice messages (InputMedia / Document voice + waveform), link previews
+  // (content.link of a message, filled in by the server after sending, delivered as an
+  // edit), who reacted (messages.getReactions), clearing / deleting a chat
+  // (conversations.clearHistory, UpdateHistoryCleared), group photos
+  // (Conversation.avatar_url; uploaded over REST like the profile photo).
+  SCHEMA_LAYER_5 = 5;
+  // Forwarding: «без подписей» (ForwardMessagesRequest.drop_captions) and chats that forbid
+  // forwarding / saving (Conversation.no_forwards, conversations.setNoForwards). Notifications:
+  // what someone is doing (TypingAction: typing / voice / upload / cancel), pushes without the
+  // text (NotifySettings.hide_preview), reading my server / channel levels back
+  // (account.getNotifyOverrides).
+  SCHEMA_LAYER_6 = 6;
+  // Messages: «без звука» (SendMessageRequest.silent), scheduled messages (messages.schedule
+  // and friends), reminders (messages.setReminder…), polls (content.poll, messages.votePoll…).
+  SCHEMA_LAYER_7 = 7;
+  // Threads: replies under a message (SendMessageRequest.thread_root_id), their own history
+  // (GetHistoryRequest.thread_root_id), MessageRegular.thread, messages.startThread /
+  // editThread / getThreads. Meaning change: getHistory leaves thread replies out of the chat
+  // for layer ≥ 8; unread counters never count them.
+  SCHEMA_LAYER_8 = 8;
+  // Two-step verification: Authorization.two_factor_required, auth.checkTwoFactor,
+  // account.getTwoFactor / setupTotp / enableTotp / disableTwoFactor / regenerateBackupCodes.
+  SCHEMA_LAYER_9 = 9;
+  // Mobile navigation: call history (calls.getHistory / markHistorySeen), «Ко мне»
+  // (messages.getInbox / markInboxRead), search everywhere + by media kind, people search
+  // (users.search), public servers (servers.searchPublic), sign-in by QR
+  // (auth.createLoginToken / checkLoginToken, account.getLoginToken / acceptLoginToken),
+  // UpdateNewSession, «Избранное» (conversations.createDm with myself).
+  SCHEMA_LAYER_10 = 10;
+  // Stories (stories.post/getFeed/getUserStories/markViewed/getViewers/react/delete,
+  // Story, UserStories, UpdateStory, UpdateStoryViews), story uploads
+  // (InitUploadRequest.story), replies to a story (SendMessageRequest.story_reply →
+  // MessageRegular.story_reply). The story updates are ephemeral and not pushed to
+  // layer ≤ 10 connections.
+  SCHEMA_LAYER_11 = 11;
+  // Bots like Telegram's (docs/bots.md): keyboards (MessageRegular.inline_keyboard,
+  // BotKeyboard, UpdateBotKeyboard), button presses (bots.pressButton), bot profiles,
+  // commands and the menu button (bots.getBotInfo / getChatBots / editBot), Mini Apps
+  // (bots.requestWebView / sendWebViewData, MessageRegular.via_bot_id).
+  SCHEMA_LAYER_12 = 12;
+  // Video messages («кружки»): Document.round / InputMedia.round — a short square video
+  // recorded in the app, shown as a circle. Older layers see an ordinary video.
+  SCHEMA_LAYER_13 = 13;
+  // Stickers, custom emoji and GIFs (stickers.proto): stickers.* / gifs.*,
+  // MessageMedia.sticker / .gif, InputMedia.sticker_id / .gif_id. Older layers see the
+  // fallback text («😀 Стикер», «GIF»).
+  SCHEMA_LAYER_14 = 14;
+  // Discord-like member lists: User.nameplate_url / User.tag (ServerTag), Server.tag /
+  // tag_badge, Role.color2 (gradient names), account.getNameplates, UpdateProfileRequest
+  // .nameplate_id / .tag_server_id.
+  SCHEMA_LAYER_15 = 15;
+  // The 15 Oct line merged in (it was «layer 11» there):
+  // Groups: what members may do and slow mode (conversations.setGroupPermissions), admins
+  // with rights and a title (setGroupAdminRights), restricted members (restrictGroupMember),
+  // invite links with join requests (createGroupInvite / getGroupInvites / revokeGroupInvite
+  // / checkGroupInvite / joinGroupByInvite / getJoinRequests / resolveJoinRequest);
+  // Conversation.group, ConversationMember admin / restriction fields. Broadcast channels:
+  // createBroadcast / editBroadcast / getBroadcastPreview / searchBroadcasts /
+  // joinBroadcast / leaveBroadcast / deleteBroadcast, messages.viewPosts,
+  // Conversation.broadcast, MessageRegular.views; comments are thread replies of
+  // subscribers. Broadcasts now use the account update log, like groups. Server events:
+  // servers.getEvents / createEvent / updateEvent / cancelEvent / setEventInterest. Server
+  // profile: Server.icon_url / banner_url / join_messages, UpdateServerRequest
+  // system_channel_id / join_messages. AutoMod: servers.getAutomod / setAutomodRule.
+  // Onboarding: servers.getOnboarding / setOnboarding / completeOnboarding. Stories
+  // (layer 11's service, extended): text cards, close friends (stories.getCloseFriends /
+  // setCloseFriends), allow_forward, in_profile. Server emoji: servers.getEmojis / renameEmoji /
+  // deleteEmoji (+ REST upload); public server categories (Server.category,
+  // SearchPublicServersRequest.category). Chats: conversations.setChatOptions
+  // (auto-delete, history for new members), messages.getReaders.
+  SCHEMA_LAYER_16 = 16;
+  // Voice messages as text: messages.getVoiceTranscript (timed words, started on the first ask,
+  // polled while `pending`) and messages.getVoiceSummary (takeaways, questions and tasks with
+  // timestamps). A reply can quote a moment: `voice_quote` in content_json.
+  SCHEMA_LAYER_17 = 17;
+  // Important posts of a muted chat: account.getImportantRule / setImportantRule (keywords and
+  // post kinds that still come with sound), Membership.important_count and
+  // messages.getImportantIds (the unread ones, to jump through); UpdateImportantPost when one
+  // arrives, UpdateReadHistory.important_count after reading.
+  SCHEMA_LAYER_18 = 18;
+  // A reply to several messages at once: SendMessageRequest.extra_reply_ids (up to 4 besides
+  // reply_to_id), MessageRegular.extra_replies (their previews; the authors count as mentioned).
+  SCHEMA_LAYER_19 = 19;
+  // Albums: SendMessageRequest.album (2–10 photos and videos in one message), MessageRegular.album,
+  // EditMessageRequest.album + set_album (remove, add, reorder), ForwardMessagesRequest.album_index
+  // (one photo of an album). A reply to one photo, or to an area of it: `photo_quote` in content_json.
+  SCHEMA_LAYER_20 = 20;
+  // Sensitive content (docs/security/sensitive-content.md): Restriction on MessageRegular /
+  // Conversation / Server / User / Story (withheld or `sensitive`), MessageMedia.spoiler and
+  // InputMedia.spoiler, «18+» spaces (Server / Channel / Conversation / ServerPreview
+  // .age_restricted, content.setAgeRestricted) with «мне есть 18» (content.getSettings /
+  // confirmAdult / setSettings; AGE_RESTRICTED, AGE_RESTRICTED_HIDDEN, CONTENT_RESTRICTED errors),
+  // reports about porn and unlabelled sensitive media and about a whole chat
+  // (ReportTargetConversation).
+  SCHEMA_LAYER_21 = 21;
+  // Media like Telegram (docs/media-worker.md): Photo.sizes (m/x/y progressive/w made at upload),
+  // Document.thumbs / qualities / streamable, InputMedia.thumb + supports_streaming,
+  // GetFileRequest.variant, UpdateFileVariants.
+  SCHEMA_LAYER_22 = 22;
+  // Layer 23 — the app platform, stage 1 (docs/platform.md, apps.proto): apps.* — the developer portal
+  // (createApp / getMyApps / getApp / updateApp / resetAppToken / deleteApp / testAppEvents)
+  // and installs (getInstallPreview / installApp / uninstallApp / getPlaceApps); a server install
+  // gives the app a managed role (Role.managed_app_id). Apps themselves use REST `/api/v2`.
+  SCHEMA_LAYER_23 = 23;
+  // Layer 24 — sign-in like Telegram (docs/auth-and-regions.md §8): the code cascade
+  // (SentCode.delivered_via / next_channel / timeout_sec, auth.resendCode), future auth tokens
+  // (RequestCodeRequest.logout_tokens, SentCode.authorization, AuthorizationSuccess /
+  // LoggedOut.future_auth_token), help.getCountriesList / getNearestCountry, unconfirmed sessions
+  // (Session.unconfirmed, UpdateNewSession.unconfirmed, account.confirmSession, SESSION_UNCONFIRMED),
+  // account.invalidateSignInCodes, account.resetTwoFactor / declineTwoFactorReset.
+  SCHEMA_LAYER_24 = 24;
+  // Layer 25 — settings like Telegram (docs/design/settings.md §6a): privacy rules show_phone /
+  // profile_photo / about / forwards / voice_messages / messages / birthday with exceptions
+  // (PrivacySettings 8–15, account.setPrivacyExceptions, PRIVACY_VOICE), User.phone / birthday,
+  // MessageForwardHeader.from_name; notifications by chat type (NotifySettings 11–16,
+  // account.resetNotifySettings, GetNotifyOverridesRequest.scope); chat folders (folders.*);
+  // pins and archive (dialogs.*, Membership.pinned_position / archived,
+  // GetConversationsRequest.archived); account.setSessionTtl (SessionList.session_ttl_days);
+  // account.setBirthday (Me.birthday, ConfirmAdultRequest.birthday, BIRTHDAY_REQUIRED);
+  // account.getAccountTtl / setAccountTtl; account.setLanguage (Me.lang_code);
+  // UpdateSettingsChanged (ephemeral, not pushed to layer ≤ 24).
+  SCHEMA_LAYER_25 = 25;
+}
+
+// Compression codecs for `Compressed` (TL `gzip_packed`).
+enum Compression {
+  COMPRESSION_UNSPECIFIED = 0;
+  // Raw DEFLATE (RFC 1951), `DecompressionStream("deflate-raw")` in browsers.
+  COMPRESSION_DEFLATE_RAW = 1;
+}
+
+// The only top-level message on the wire.
+message RpcFrame {
+  oneof kind {
+    RpcRequest request = 1;
+    RpcResponse response = 2;
+    UpdateFrame update = 3;
+    Ack ack = 4;
+    Container container = 5;
+    Ping ping = 6;
+    Pong pong = 7;
+    Compressed compressed = 8;
+  }
+}
+
+// Client → server method call.
+message RpcRequest {
+  // Strictly increasing per connection (also inside containers). Never reused, so
+  // a retry is a new request with a new id.
+  uint64 id = 1;
+  // `namespace.method`, e.g. `messages.send` (derived from the service/rpc names).
+  string method = 2;
+  // Per-request layer override (TL `invokeWithLayer`); defaults to the connection layer.
+  optional uint32 layer = 3;
+  // Serialized request message of the method.
+  bytes payload = 4;
+}
+
+// Server → client result of one request.
+message RpcResponse {
+  uint64 id = 1;
+  oneof outcome {
+    // Serialized result type of the method.
+    bytes result = 2;
+    RpcError error = 3;
+  }
+}
+
+// Telegram-style error: numeric class + stable SCREAMING_SNAKE type.
+message RpcError {
+  // 400 bad input, 401 auth, 403 forbidden, 404 not found, 409 conflict,
+  // 420 flood wait, 500 internal, 503 unavailable.
+  int32 code = 1;
+  // Stable machine-readable type: INPUT_INVALID, FLOOD_WAIT, LAYER_INVALID, …
+  string type = 2;
+  // Human-readable message (Russian), safe to show in the UI.
+  string message = 3;
+  // For INPUT_INVALID: the offending field.
+  optional string field = 4;
+  // For FLOOD_WAIT (and 503): wait this long before retrying.
+  optional uint32 retry_after_ms = 5;
+}
+
+// Server → client push of one update (TL `Updates`). `pts == 0` means the update is
+// not sequenced (typing, presence, MLS notifications) and never causes a gap.
+message UpdateFrame {
+  // Connection-scoped sequence number of this frame, acknowledged by `Ack`.
+  uint64 seq = 1;
+  // Account pts (or channel pts when `channel_id` is set) after applying the update.
+  int64 pts = 2;
+  // How many pts this update consumes (1 for every update today).
+  int32 pts_count = 3;
+  // Set for updates sequenced in a server channel's own log (channels.getDifference).
+  optional int64 channel_id = 4;
+  int64 date_ms = 5;
+  Update update = 6;
+  // Layer 2: set for updates sequenced in a server's own log (servers.getDifference).
+  optional int64 server_id = 7;
+}
+
+// Client → server acknowledgement of received UpdateFrames (by `seq`). The server
+// closes connections that leave too many frames unacknowledged (slow consumer).
+message Ack {
+  repeated uint64 ids = 1;
+}
+
+// Several frames in one WebSocket message (TL `msg_container`). Containers are not
+// nested. Requests in a container keep their order, except that consecutive
+// NO_SIDE_EFFECTS reads run concurrently (a write waits for everything before it and
+// nothing after it starts before it is done); responses come back in request order.
+message Container {
+  repeated RpcFrame frames = 1;
+}
+
+message Ping {
+  uint64 ping_id = 1;
+}
+
+message Pong {
+  uint64 ping_id = 1;
+}
+
+// A compressed `RpcFrame` (TL `gzip_packed`). Used for frames larger than
+// `ConnectionConfig.compression_threshold_bytes` in either direction.
+message Compressed {
+  Compression codec = 1;
+  // Size of the decompressed RpcFrame (bounded by the receiver's limit).
+  uint32 original_size = 2;
+  bytes data = 3;
+}
+
+// ---------------------------------------------------------------- connection setup
+
+// `rpc.*` — must be the first call on every connection.
+service RpcService {
+  // Negotiates the layer and describes the client (TL `initConnection`).
+  // Fails with LAYER_INVALID if the layer is outside the server's range.
+  rpc InitConnection(InitConnectionRequest) returns (ConnectionConfig);
+}
+
+message InitConnectionRequest {
+  // The client's schema layer (the highest SchemaLayer it was generated from).
+  uint32 layer = 1;
+  // e.g. "cordice-web".
+  string app_name = 2;
+  string app_version = 3;
+  Platform platform = 4;
+  // e.g. "Chrome 140 · Windows".
+  string device_model = 5;
+  string system_version = 6;
+  // BCP 47, e.g. "ru", "uz-Latn".
+  string lang_code = 7;
+}
+
+message ConnectionConfig {
+  // The layer the connection will use (equals the client's layer).
+  uint32 layer = 1;
+  uint32 min_layer = 2;
+  uint32 max_layer = 3;
+  int64 server_time_ms = 4;
+  // Max size of one inbound WebSocket message (after decompression).
+  uint32 max_frame_bytes = 5;
+  // Frames above this size should be sent as `Compressed`.
+  uint32 compression_threshold_bytes = 6;
+  // The client should send a Ping at least this often.
+  uint32 ping_interval_ms = 7;
+  // Upload part size (upload.initUpload).
+  uint32 file_part_size = 8;
+  // How to build a profile link: `{username}` is replaced — `https://crdc.xyz/{username}`, or
+  // `https://{username}.dice` with personal addresses. Empty from older servers: use the former.
+  string profile_link = 9;
+}

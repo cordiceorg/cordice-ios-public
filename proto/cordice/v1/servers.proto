@@ -1,0 +1,1022 @@
+// Cordice client API — `servers.*`, `channels.*`, `roles.*`, `members.*`, `invites.*`,
+// `links.*`, `voice.*`.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/messages.proto";
+import "cordice/v1/types.proto";
+import "cordice/v1/updates.proto";
+
+// ---------------------------------------------------------------- servers.*
+
+service ServersService {
+  // Creates a server from a template (channels, roles).
+  rpc CreateServer(CreateServerRequest) returns (ServerFull);
+  rpc GetServer(GetServerRequest) returns (ServerFull) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Servers the caller is a member of.
+  rpc GetServers(GetServersRequest) returns (ServerList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 10: public servers by name (empty query — the most popular), for «Найти
+  // сообщество» and search.
+  rpc SearchPublic(SearchPublicServersRequest) returns (ServerPreviewList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 11: scheduled events — the list (any member), create / change / cancel
+  // (MANAGE_EVENTS), «Интересно» (any member).
+  rpc GetEvents(GetServerRequest) returns (ServerEventList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateEvent(ServerEventInput) returns (ServerEvent);
+  rpc UpdateEvent(ServerEventInput) returns (ServerEvent) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc CancelEvent(CancelServerEventRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc SetEventInterest(SetEventInterestRequest) returns (ServerEvent) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: AutoMod rules (MANAGE_SERVER) — checked before a message is saved.
+  rpc GetAutomod(GetServerRequest) returns (AutomodRules) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetAutomodRule(SetAutomodRuleRequest) returns (AutomodRule) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: onboarding — rules and questions for newcomers (set: MANAGE_SERVER, replaced
+  // as a whole); finishing gives the chosen answers' roles.
+  rpc GetOnboarding(GetServerRequest) returns (Onboarding) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetOnboarding(SetOnboardingRequest) returns (Onboarding) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc CompleteOnboarding(CompleteOnboardingRequest) returns (OnboardingResult);
+  // Layer 11: the server's own emoji (any member lists them; MANAGE_SERVER renames and
+  // deletes; adding: REST POST /api/v1/servers/{id}/emojis?name=… with the picture, ≤ 256 KB).
+  rpc GetEmojis(GetServerRequest) returns (ServerEmojiList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RenameEmoji(RenameServerEmojiRequest) returns (ServerEmoji) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteEmoji(DeleteServerEmojiRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 10: join a public server from the catalog / search (no invite needed).
+  rpc JoinPublic(GetServerRequest) returns (Server) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 2: structure updates after `pts` (the server's own log), filtered by what the
+  // caller can see; pushes for them carry `UpdateFrame.server_id`.
+  rpc GetDifference(GetServerDifferenceRequest) returns (ServerDifference) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 2: server profile (MANAGE_SERVER).
+  rpc UpdateServer(UpdateServerRequest) returns (Server) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 2: hand the server to another member (owner only).
+  rpc TransferOwnership(TransferOwnershipRequest) returns (Server);
+  // Layer 2: delete the server with everything in it (owner only).
+  rpc DeleteServer(DeleteServerRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 2: server profile of a member (nickname): own with CHANGE_NICKNAME, others'
+  // with MANAGE_NICKNAMES.
+  rpc SetNickname(SetNicknameRequest) returns (ServerMember) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 3: the server's audit log, newest first (VIEW_AUDIT_LOG or MANAGE_SERVER).
+  rpc GetAuditLog(GetAuditLogRequest) returns (AuditLog) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetAuditLogRequest {
+  int64 server_id = 1;
+  // Entry id to continue before (`next_before` of the previous page).
+  optional int64 before = 2;
+  // 1–100, default 50.
+  optional uint32 limit = 3;
+  // Only these actions: an exact name (`member.ban`) or a prefix ending with a dot
+  // (`role.`). Empty = all.
+  repeated string actions = 4;
+  // Only entries made by this user.
+  optional int64 actor_id = 5;
+}
+
+message AuditLogEntry {
+  int64 id = 1;
+  // Absent when the actor's account is gone.
+  optional int64 actor_id = 2;
+  // `server.update`, `channel.create`, `role.update`, `member.ban`, …
+  string action = 3;
+  // server / channel / role / member / invite / message / user.
+  optional string target_type = 4;
+  optional int64 target_id = 5;
+  optional string reason = 6;
+  // Action details as JSON (names, permission sets, invite codes …); `{}` when none.
+  string changes_json = 7;
+  int64 created_at_ms = 8;
+}
+
+message AuditLog {
+  repeated AuditLogEntry entries = 1;
+  // Actors and member targets of these entries.
+  repeated User users = 2;
+  optional int64 next_before = 3;
+}
+
+message GetServerDifferenceRequest {
+  int64 server_id = 1;
+  int64 pts = 2;
+  optional uint32 limit = 3;
+}
+
+message ServerDifference {
+  int64 server_id = 1;
+  Difference difference = 2;
+}
+
+message UpdateServerRequest {
+  int64 server_id = 1;
+  optional string name = 2;
+  // Empty string clears it.
+  optional string description = 3;
+  optional int32 avatar_color = 4;
+  optional bool is_public = 5;
+  // Layer 11: a text channel of this server for system messages; 0 — none.
+  optional int64 system_channel_id = 6;
+  optional bool join_messages = 7;
+  // Layer 11: the catalog category (see SearchPublicServersRequest); "" clears it.
+  optional string category = 8;
+  // Layer 15: the tag (2–4 letters / digits) and its emoji; empty strings remove the tag.
+  optional string tag = 9;
+  optional string tag_badge = 10;
+}
+
+message TransferOwnershipRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+}
+
+message DeleteServerRequest {
+  int64 server_id = 1;
+}
+
+message SetNicknameRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+  // Empty / absent clears it.
+  optional string nick = 3;
+}
+
+message CreateServerRequest {
+  string name = 1;
+  ServerTemplate template = 2;
+  bool is_public = 3;
+  optional int32 avatar_color = 4;
+}
+
+message GetServerRequest {
+  int64 server_id = 1;
+}
+
+message GetServersRequest {}
+
+message ServerList {
+  repeated Server servers = 1;
+}
+
+// ---------------------------------------------------------------- channels.*
+
+service ChannelsService {
+  // Channels of a server visible to the caller.
+  rpc GetChannels(GetChannelsRequest) returns (ChannelList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Updates of one server channel after `pts` (TL `updates.getChannelDifference`).
+  // Server channels have their own pts sequence; pushes for them carry `channel_id`.
+  rpc GetDifference(GetChannelDifferenceRequest) returns (ChannelDifference) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 3 — administration (MANAGE_CHANNELS; overwrites: MANAGE_ROLES). Every change
+  // is written to the server log and pushed as UpdateChannel / UpdateCategory….
+  rpc CreateChannel(CreateChannelRequest) returns (Channel);
+  rpc UpdateChannel(UpdateChannelRequest) returns (Channel) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteChannel(DeleteChannelRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Moves channels (position, category) and categories in one call.
+  rpc Reorder(ReorderChannelsRequest) returns (ChannelList) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc CreateCategory(CreateCategoryRequest) returns (Category);
+  rpc UpdateCategory(UpdateCategoryRequest) returns (Category) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteCategory(DeleteCategoryRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Creates or replaces a permission overwrite of a role (@everyone = server id) or a
+  // member.
+  rpc SetOverwrite(SetOverwriteRequest) returns (Channel) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteOverwrite(DeleteOverwriteRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message CreateChannelRequest {
+  int64 server_id = 1;
+  string name = 2;
+  ChannelType type = 3;
+  optional int64 category_id = 4;
+  optional string topic = 5;
+  // Hidden from @everyone; visible to `role_ids` and the creator.
+  bool private = 6;
+  repeated int64 role_ids = 7;
+}
+
+message UpdateChannelRequest {
+  int64 server_id = 1;
+  int64 channel_id = 2;
+  optional string name = 3;
+  // Empty string clears it.
+  optional string topic = 4;
+  optional int32 position = 5;
+  // 0 = no category.
+  optional int64 category_id = 6;
+  optional int32 slowmode_seconds = 7;
+  optional int32 user_limit = 8;
+}
+
+message DeleteChannelRequest {
+  int64 server_id = 1;
+  int64 channel_id = 2;
+}
+
+message ChannelPosition {
+  int64 channel_id = 1;
+  int32 position = 2;
+  // Absent = keep; 0 = no category.
+  optional int64 category_id = 3;
+}
+
+message CategoryPosition {
+  int64 category_id = 1;
+  int32 position = 2;
+}
+
+message ReorderChannelsRequest {
+  int64 server_id = 1;
+  repeated ChannelPosition channels = 2;
+  repeated CategoryPosition categories = 3;
+}
+
+message CreateCategoryRequest {
+  int64 server_id = 1;
+  string name = 2;
+  optional int32 position = 3;
+}
+
+message UpdateCategoryRequest {
+  int64 server_id = 1;
+  int64 category_id = 2;
+  optional string name = 3;
+  optional int32 position = 4;
+}
+
+message DeleteCategoryRequest {
+  int64 server_id = 1;
+  int64 category_id = 2;
+}
+
+message SetOverwriteRequest {
+  int64 server_id = 1;
+  int64 channel_id = 2;
+  OverwriteTarget target_type = 3;
+  int64 target_id = 4;
+  uint64 allow = 5;
+  uint64 deny = 6;
+}
+
+message DeleteOverwriteRequest {
+  int64 server_id = 1;
+  int64 channel_id = 2;
+  OverwriteTarget target_type = 3;
+  int64 target_id = 4;
+}
+
+// ---------------------------------------------------------------- roles.* (layer 3)
+
+service RolesService {
+  rpc GetRoles(GetRolesRequest) returns (RoleList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // MANAGE_ROLES; only permissions the caller holds, only below the caller's top role.
+  rpc CreateRole(CreateRoleRequest) returns (Role);
+  rpc UpdateRole(UpdateRoleRequest) returns (Role) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteRole(DeleteRoleRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // New positions of some roles; the others keep their relative order. Roles at or above
+  // the caller's top role cannot move (owner excepted). Returns all roles.
+  rpc Reorder(ReorderRolesRequest) returns (RoleList) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GetRolesRequest {
+  int64 server_id = 1;
+}
+
+message RoleList {
+  // Highest position first.
+  repeated Role roles = 1;
+}
+
+message CreateRoleRequest {
+  int64 server_id = 1;
+  string name = 2;
+  optional int32 color = 3;
+  bool hoist = 4;
+  bool mentionable = 5;
+  optional uint64 permissions = 6;
+  // Layer 15: a gradient name (0 — one colour).
+  optional int32 color2 = 7;
+}
+
+message UpdateRoleRequest {
+  int64 server_id = 1;
+  int64 role_id = 2;
+  optional string name = 3;
+  optional int32 color = 4;
+  optional bool hoist = 5;
+  optional bool mentionable = 6;
+  optional int32 position = 7;
+  optional uint64 permissions = 8;
+  // Layer 15: 0 — back to one colour.
+  optional int32 color2 = 9;
+}
+
+message DeleteRoleRequest {
+  int64 server_id = 1;
+  int64 role_id = 2;
+}
+
+message RolePosition {
+  int64 role_id = 1;
+  int32 position = 2;
+}
+
+message ReorderRolesRequest {
+  int64 server_id = 1;
+  repeated RolePosition roles = 2;
+}
+
+// ---------------------------------------------------------------- members.* (layer 3)
+
+service MembersService {
+  // Members by user id, keyset-paged.
+  rpc GetMembers(GetMembersRequest) returns (ServerMemberList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // MANAGE_ROLES, below the caller's top role.
+  rpc AddRole(MemberRoleRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc RemoveRole(MemberRoleRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // KICK_MEMBERS / BAN_MEMBERS / TIMEOUT_MEMBERS, target strictly below the caller.
+  rpc Kick(KickMemberRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc Ban(BanMemberRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc Unban(UnbanMemberRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetBans(GetBansRequest) returns (ServerBanList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Mutes a member everywhere on the server until `until_ms` (≤ 28 days); absent / 0
+  // lifts the timeout.
+  rpc Timeout(TimeoutMemberRequest) returns (ServerMember) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Leave the server (the owner must transfer it first).
+  rpc Leave(LeaveServerRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GetMembersRequest {
+  int64 server_id = 1;
+  // User id to continue after (`next_after` of the previous page).
+  optional int64 after = 2;
+  // 1–1000, default 100.
+  optional uint32 limit = 3;
+}
+
+message ServerMemberList {
+  repeated ServerMember members = 1;
+  optional int64 next_after = 2;
+}
+
+message MemberRoleRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+  int64 role_id = 3;
+}
+
+message KickMemberRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+  // Written to the audit log.
+  optional string reason = 3;
+}
+
+message BanMemberRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+  optional string reason = 3;
+}
+
+message UnbanMemberRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+}
+
+message GetBansRequest {
+  int64 server_id = 1;
+}
+
+message ServerBanList {
+  repeated ServerBan bans = 1;
+}
+
+message TimeoutMemberRequest {
+  int64 server_id = 1;
+  int64 user_id = 2;
+  optional int64 until_ms = 3;
+  // Written to the audit log.
+  optional string reason = 4;
+}
+
+message LeaveServerRequest {
+  int64 server_id = 1;
+}
+
+message GetChannelsRequest {
+  int64 server_id = 1;
+}
+
+message ChannelList {
+  repeated Category categories = 1;
+  repeated Channel channels = 2;
+}
+
+message GetChannelDifferenceRequest {
+  int64 channel_id = 1;
+  int64 pts = 2;
+  // 1–1000, default 100.
+  optional uint32 limit = 3;
+}
+
+message ChannelDifference {
+  int64 channel_id = 1;
+  // Same constructors as the account difference.
+  Difference difference = 2;
+}
+
+// ---------------------------------------------------------------- invites.*
+
+service InvitesService {
+  // Preview without joining (works without authorization).
+  rpc Check(CheckInviteRequest) returns (InvitePreview) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc Accept(AcceptInviteRequest) returns (Server) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 3: CREATE_INVITE.
+  rpc Create(CreateInviteRequest) returns (Invite);
+  // Layer 3: MANAGE_SERVER.
+  rpc GetInvites(GetInvitesRequest) returns (InviteList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 3: own invites, or any with MANAGE_SERVER.
+  rpc Revoke(RevokeInviteRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message CreateInviteRequest {
+  int64 server_id = 1;
+  optional int64 channel_id = 2;
+  // 0 = never expires; default 7 days, at most 30 days.
+  optional uint32 max_age_sec = 3;
+  // 0 = unlimited (default), at most 1000.
+  optional int32 max_uses = 4;
+  // Membership that ends when the member goes offline — not enforced yet, so `true`
+  // is refused with INPUT_INVALID (field `temporary`).
+  bool temporary = 5;
+}
+
+message GetInvitesRequest {
+  int64 server_id = 1;
+}
+
+message InviteList {
+  repeated Invite invites = 1;
+}
+
+message RevokeInviteRequest {
+  int64 server_id = 1;
+  string code = 2;
+}
+
+message CheckInviteRequest {
+  string code = 1;
+}
+
+message AcceptInviteRequest {
+  string code = 1;
+}
+
+// ---------------------------------------------------------------- links.*
+
+service LinksService {
+  // Resolves a `crdc.xyz/<path>` link (works without authorization).
+  rpc Resolve(ResolveLinkRequest) returns (LinkTarget) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ResolveLinkRequest {
+  // Path without the domain: `alina.kim`, `+AbCdEf1234`, `news/123`, `m/AbCdEf1234`.
+  string path = 1;
+  // The client knows LinkTarget.group_invite: a `+code` of a group or a channel resolves to its
+  // card (without it such a code is NOT_FOUND, as before).
+  bool group_invites = 2;
+}
+
+message LinkTarget {
+  oneof kind {
+    User user = 1;
+    ServerPreview server = 2;
+    LinkChannel channel = 3;
+    LinkPost post = 4;
+    InvitePreview invite = 5;
+    // Layer 14: `addstickers/<name>`, `addemoji/<name>` (with its stickers).
+    StickerSet sticker_set = 6;
+    // `addgifs/<name>` (with its GIFs).
+    GifPack gif_pack = 7;
+    // `+<code>` of a group or a channel (with ResolveLinkRequest.group_invites). Without a session
+    // `member` / `requested` are false.
+    LinkGroupInvite group_invite = 8;
+  }
+}
+
+message LinkGroupInvite {
+  string code = 1;
+  GroupInvitePreview preview = 2;
+}
+
+// A public broadcast channel.
+message LinkChannel {
+  int64 conversation_id = 1;
+  optional string title = 2;
+  // What a guest sees on the link (like t.me/<channel>).
+  optional string about = 3;
+  optional string avatar_url = 4;
+  int32 avatar_color = 5;
+  int32 subscriber_count = 6;
+}
+
+message LinkPost {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+// ---------------------------------------------------------------- voice.*
+
+service VoiceService {
+  // A LiveKit token for a voice/stage channel or a DM/group call, after permission
+  // checks.
+  rpc GetToken(GetVoiceTokenRequest) returns (VoiceToken);
+  // Layer 3: «I am in this voice channel / call» (after connecting to LiveKit). Moves
+  // the caller out of any other one. The state is bound to this RPC connection and
+  // cleared when it closes — call it again after a reconnect.
+  rpc Join(JoinVoiceRequest) returns (VoiceState) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc Leave(LeaveVoiceRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Self mute / deafen, screen share, camera (absent fields keep their value).
+  rpc UpdateState(UpdateVoiceStateRequest) returns (VoiceState) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Who is in voice: every visible voice channel of a server, or one conversation.
+  rpc GetStates(GetVoiceStatesRequest) returns (VoiceStateList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 4: a moderator mutes / deafens someone for everyone (MUTE_MEMBERS), moves them
+  // to another voice channel of the server or disconnects them (MOVE_MEMBERS).
+  rpc Moderate(ModerateVoiceRequest) returns (Empty);
+  // Layer 4, stages: raise / lower my hand (needs REQUEST_TO_SPEAK).
+  rpc RaiseHand(RaiseHandRequest) returns (VoiceState) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 4, stages: make someone a speaker or move them to the audience (MANAGE_STAGE;
+  // anyone may move themselves to the audience, and a stage manager may speak).
+  rpc SetSpeaker(SetSpeakerRequest) returns (VoiceState) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Calls E2EE (docs/security/calls-e2ee.md): my device's ephemeral X25519 public key for
+  // the call I am in (after voice.join). It travels in my VoiceState (`call_pubkey`).
+  rpc PublishCallKey(PublishCallKeyRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Calls E2EE: the key leader hands the key of an epoch to the participants, wrapped for
+  // each one. The server relays every share to its recipient only (UpdateCallKeyShare)
+  // and stores nothing; shares for someone not in the call or for a stale key are dropped.
+  rpc SendKeyShares(SendKeySharesRequest) returns (Empty);
+}
+
+message PublishCallKeyRequest {
+  int64 conversation_id = 1;
+  // X25519 public key, 32 bytes.
+  bytes pubkey = 2;
+}
+
+message CallKeyShare {
+  int64 user_id = 1;
+  // The recipient's call key this share was wrapped for.
+  bytes recipient_pubkey = 2;
+  // nonce(12) ‖ AES-256-GCM(epoch key) — opaque to the server.
+  bytes blob = 3;
+}
+
+message SendKeySharesRequest {
+  int64 conversation_id = 1;
+  uint32 epoch = 2;
+  repeated CallKeyShare shares = 3;
+}
+
+message ModerateVoiceRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  optional bool mute = 3;
+  optional bool deaf = 4;
+  // Another voice / stage channel of the same server.
+  optional int64 move_to_conversation_id = 5;
+  bool disconnect = 6;
+}
+
+message RaiseHandRequest {
+  bool raised = 1;
+}
+
+message SetSpeakerRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  bool speaker = 3;
+}
+
+// ---------------------------------------------------------------- calls.* (layer 4)
+
+service CallsService {
+  // Rings the other members of a DM / group (or returns the call already going on
+  // there). The caller then connects with voice.getToken + voice.join. A 1:1 call to
+  // someone in another call ends at once as BUSY.
+  rpc Start(StartCallRequest) returns (Call);
+  // I answer (I then connect like the caller). Stops ringing on my other devices.
+  rpc Accept(CallIdRequest) returns (Call) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // I decline: a 1:1 call ends as DECLINED; in a group only I stop being rung.
+  rpc Decline(CallIdRequest) returns (Call) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The caller cancels a call nobody answered yet (CANCELLED); once answered, the call
+  // ends when the last person leaves the room.
+  rpc Hangup(CallIdRequest) returns (Call) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Calls ringing or going on in my chats (after a reconnect / on start).
+  rpc GetActive(GetActiveCallsRequest) returns (CallList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 10: the «Звонки» tab — my calls in DMs and groups, newest first, and how many
+  // missed ones I haven't seen yet (the tab's badge).
+  rpc GetHistory(GetCallHistoryRequest) returns (CallHistory) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The «Звонки» tab was looked at: the missed-calls badge goes out.
+  rpc MarkHistorySeen(MarkCallHistorySeenRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GetCallHistoryRequest {
+  // Only calls I missed (rang me, nobody of mine answered).
+  bool missed_only = 1;
+  // Paging: calls started before this instant (Unix ms).
+  optional int64 before_ms = 2;
+  // 1–100, default 50.
+  optional uint32 limit = 3;
+}
+
+message CallHistoryEntry {
+  Call call = 1;
+  // I started it.
+  bool outgoing = 2;
+  // It rang me and I didn't answer (missed / declined by nobody / I declined does not count).
+  bool missed = 3;
+  // Talking time (answered → ended).
+  optional int64 duration_ms = 4;
+  // The other person of a DM; groups: `title`.
+  optional User peer = 5;
+  optional string title = 6;
+  bool is_group = 7;
+}
+
+message CallHistory {
+  repeated CallHistoryEntry entries = 1;
+  int32 missed_unseen = 2;
+}
+
+message MarkCallHistorySeenRequest {}
+
+message StartCallRequest {
+  int64 conversation_id = 1;
+  bool video = 2;
+}
+
+message CallIdRequest {
+  int64 call_id = 1;
+}
+
+message GetActiveCallsRequest {}
+
+message CallList {
+  repeated Call calls = 1;
+}
+
+// ---------------------------------------------------------------- stages.* (layer 4)
+
+service StagesService {
+  // Goes live with a topic (START_STAGE or MANAGE_STAGE).
+  rpc Start(StartStageRequest) returns (StageInstance);
+  // New topic (MANAGE_STAGE).
+  rpc Update(StartStageRequest) returns (StageInstance) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Ends the stage (MANAGE_STAGE); speakers go back to the audience.
+  rpc End(EndStageRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message StartStageRequest {
+  int64 conversation_id = 1;
+  string topic = 2;
+}
+
+message EndStageRequest {
+  int64 conversation_id = 1;
+}
+
+message JoinVoiceRequest {
+  int64 conversation_id = 1;
+  bool self_mute = 2;
+  bool self_deaf = 3;
+}
+
+message LeaveVoiceRequest {}
+
+message UpdateVoiceStateRequest {
+  optional bool self_mute = 1;
+  optional bool self_deaf = 2;
+  optional bool streaming = 3;
+  optional bool video = 4;
+}
+
+message GetVoiceStatesRequest {
+  // Exactly one of them.
+  optional int64 server_id = 1;
+  optional int64 conversation_id = 2;
+}
+
+message VoiceStateList {
+  repeated VoiceState states = 1;
+}
+
+message GetVoiceTokenRequest {
+  int64 conversation_id = 1;
+  // The calls E2EE protocol version the client speaks (1 = cordice-call-v1). Every call
+  // is end-to-end encrypted: 0 (an old client) → CLIENT_UPGRADE_REQUIRED.
+  uint32 e2ee_version = 2;
+}
+
+message VoiceToken {
+  // LiveKit signalling URL (`wss://rtc.cordice.org`).
+  string url = 1;
+  string token = 2;
+  string room = 3;
+  string identity = 4;
+  int64 expires_at_ms = 5;
+  bool can_publish = 6;
+  bool can_publish_video = 7;
+  bool can_screen_share = 8;
+  // Always true: media and data messages must be encrypted with the call's epoch key
+  // (no plaintext fallback).
+  bool e2ee_required = 9;
+  uint32 e2ee_version = 10;
+  // docs/monetization.md §17, like Discord: the best screen-share quality this account may send
+  // here — `720p30` (free), `720p60` / `1080p60` (server boost levels), `source` (Cordice+: up to
+  // 4K60). Older clients ignore it and stay at their own default.
+  string max_share_quality = 11;
+  // Voice bitrate of the room in kbit/s (96 by default; server boost levels raise it).
+  uint32 voice_bitrate_kbps = 12;
+}
+
+// ---------------------------------------------------------------- layer 11: events
+
+message ServerEventInput {
+  int64 server_id = 1;
+  // UpdateEvent: which event; absent fields keep their value.
+  optional int64 event_id = 2;
+  optional string name = 3;
+  // Empty clears it.
+  optional string description = 4;
+  optional int64 starts_at_ms = 5;
+  optional int64 ends_at_ms = 6;
+  // "voice", "stage" (channel_id) or "external" (location).
+  optional string place = 7;
+  optional int64 channel_id = 8;
+  optional string location = 9;
+  // 1–8, the cover colour.
+  optional int32 cover = 10;
+  // "none", "daily", "weekly", "monthly".
+  optional string recurrence = 11;
+}
+
+message ServerEvent {
+  int64 id = 1;
+  int64 server_id = 2;
+  string name = 3;
+  optional string description = 4;
+  // The current or next occurrence (repeating events move on by themselves).
+  int64 starts_at_ms = 5;
+  int64 ends_at_ms = 6;
+  string place = 7;
+  optional int64 channel_id = 8;
+  optional string location = 9;
+  int32 cover = 10;
+  string recurrence = 11;
+  // "scheduled", "active", "completed", "canceled".
+  string status = 12;
+  int64 interested = 13;
+  bool me_interested = 14;
+  optional int64 created_by = 15;
+}
+
+message ServerEventList {
+  repeated ServerEvent events = 1;
+}
+
+message CancelServerEventRequest {
+  int64 server_id = 1;
+  int64 event_id = 2;
+  // True: delete it; false: keep it as canceled.
+  bool delete = 3;
+}
+
+message SetEventInterestRequest {
+  int64 server_id = 1;
+  int64 event_id = 2;
+  bool interested = 3;
+}
+
+// ---------------------------------------------------------------- layer 11: AutoMod
+
+message AutomodRule {
+  // "words" ({"words": [...]}), "links" ({"allow": ["domain"]}), "mentions" ({"max": 5}),
+  // "spam" ({"repeats": 3, "window_sec": 30}).
+  string kind = 1;
+  bool enabled = 2;
+  string config_json = 3;
+  // "block", or "timeout" (block + a 10-minute timeout).
+  string action = 4;
+  repeated int64 exempt_role_ids = 5;
+  // How many messages it has stopped.
+  int32 triggers = 6;
+}
+
+message AutomodRules {
+  repeated AutomodRule rules = 1;
+}
+
+message SetAutomodRuleRequest {
+  int64 server_id = 1;
+  AutomodRule rule = 2;
+}
+
+// ---------------------------------------------------------------- layer 11: onboarding
+
+message OnboardingOption {
+  // Absent on input for a new option.
+  optional int64 id = 1;
+  string label = 2;
+  optional string emoji = 3;
+  repeated int64 role_ids = 4;
+  repeated int64 channel_ids = 5;
+}
+
+message OnboardingQuestion {
+  optional int64 id = 1;
+  string title = 2;
+  bool multiple = 3;
+  bool required = 4;
+  repeated OnboardingOption options = 5;
+}
+
+message Onboarding {
+  bool enabled = 1;
+  repeated string rules = 2;
+  optional string welcome = 3;
+  repeated OnboardingQuestion questions = 4;
+  // I have finished it on this server.
+  bool completed = 5;
+}
+
+message SetOnboardingRequest {
+  int64 server_id = 1;
+  Onboarding onboarding = 2;
+}
+
+message CompleteOnboardingRequest {
+  int64 server_id = 1;
+  repeated int64 option_ids = 2;
+  bool rules_accepted = 3;
+}
+
+message OnboardingResult {
+  repeated int64 role_ids = 1;
+  // Channels the answers suggest.
+  repeated int64 channel_ids = 2;
+}
+
+// ---------------------------------------------------------------- layer 11: emoji
+
+message ServerEmoji {
+  int64 id = 1;
+  // Used as :name:.
+  string name = 2;
+  optional string url = 3;
+  optional int64 created_by = 4;
+  int64 created_at_ms = 5;
+}
+
+message ServerEmojiList {
+  repeated ServerEmoji emojis = 1;
+}
+
+message RenameServerEmojiRequest {
+  int64 server_id = 1;
+  int64 emoji_id = 2;
+  string name = 3;
+}
+
+message DeleteServerEmojiRequest {
+  int64 server_id = 1;
+  int64 emoji_id = 2;
+}
+
+message SearchPublicServersRequest {
+  optional string query = 1;
+  // 1–50, default 20.
+  optional uint32 limit = 2;
+  // Layer 11: games, study, it, music, art, sport, science, anime, business, other.
+  optional string category = 3;
+}
+
+message ServerPreviewList {
+  repeated ServerPreview servers = 1;
+}

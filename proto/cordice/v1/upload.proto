@@ -1,0 +1,188 @@
+// Cordice client API — `upload.*`: chunked, resumable file transfer.
+//
+// Bytes never travel over the RPC WebSocket. The RPC calls authorize and describe
+// transfers; parts go over HTTPS to the user-content site via signed one-shot URLs
+// (TL `upload.saveFilePart` / `upload.getFile`, moved to HTTP so Range requests and
+// parallel connections work). Clients never talk to object storage itself: the site
+// encrypts every part and keeps it on disk or in a private S3 bucket.
+//
+//   1. upload.initUpload       → file_id, part_size (512 KiB), part_count
+//                                (or `deduplicated = true`: nothing to upload)
+//   2. upload.getPartUrls      → presigned PUT per part; the URL signs the exact part
+//                                length and its SHA-256, so storage rejects any other
+//                                bytes. Parts upload in parallel and in any order.
+//   3. upload.completeUpload   → the file becomes usable in messages.send (InputMedia)
+//   resume: upload.getUploadStatus lists the parts storage really holds (`stored`);
+//   re-request URLs and re-PUT the others (PUT of the same part is idempotent). After a
+//   failed completeUpload the same call says exactly which parts to send again.
+//   streaming (size unknown while recording, like Telegram's file_total_parts = -1):
+//   initUpload with `streaming = true` and no size; every part is 512 KiB except the
+//   last, whose length goes into PartChecksum.size; completeUpload names the final size.
+//   No deduplication for streamed files (the content address is unknown up front).
+//
+// Bytes never reach object storage unencrypted: the user-content site encrypts every
+// part on its way to disk or to the private S3 bucket (docs/security/at-rest-encryption.md).
+//   download: upload.getFile with a fresh `file_reference` → presigned GET per part;
+//   send `Range: bytes=a-b` within a part for ranged reads.
+syntax = "proto3";
+
+package cordice.v1;
+
+service UploadService {
+  rpc InitUpload(InitUploadRequest) returns (UploadSession);
+  rpc GetPartUrls(GetPartUrlsRequest) returns (PartUrls) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetUploadStatus(GetUploadStatusRequest) returns (UploadStatus) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CompleteUpload(CompleteUploadRequest) returns (UploadedFile) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Presigned download URLs. Fails with FILE_REFERENCE_EXPIRED when the reference is
+  // stale: refetch the message (messages.getHistory with `around`) for a fresh one.
+  rpc GetFile(GetFileRequest) returns (FileDownload) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 2: per-file limit and the 24-hour upload quota (one set for everyone).
+  rpc GetQuota(GetQuotaRequest) returns (UploadQuota) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetQuotaRequest {}
+
+message UploadQuota {
+  // Deprecated, always false (paid tiers removed 13.11.2026, docs/backlog.md).
+  bool plus = 1;
+  int64 max_file_bytes = 2;
+  int64 daily_bytes = 3;
+  int64 used_bytes_24h = 4;
+}
+
+message InitUploadRequest {
+  // The conversation the file will be sent to (access is checked now and on download).
+  int64 conversation_id = 1;
+  int64 size = 2;
+  // Ignored for encrypted files (stored as application/octet-stream).
+  string content_type = 3;
+  // Not stored for encrypted files.
+  optional string filename = 4;
+  // Client-side encrypted (required in E2EE conversations).
+  bool encrypted = 5;
+  // SHA-256 over the concatenated 32-byte SHA-256 digests of all parts (512 KiB
+  // parts). Public (non-encrypted) files with the same manifest hash and size are
+  // deduplicated: the result has `deduplicated = true` and nothing is uploaded.
+  optional bytes parts_hash = 6;
+  // ≤ 1 KiB blurred preview for photos/videos (non-encrypted files only).
+  optional bytes stripped_thumb = 7;
+  optional int32 width = 8;
+  optional int32 height = 9;
+  optional int32 duration_ms = 10;
+  // Layer 11: the photo / video of a story (stories.post). `conversation_id` must be 0;
+  // only image/* and video/*, never encrypted. Downloads are allowed to whoever may see
+  // a story carrying the file.
+  optional bool story = 11;
+  // Size unknown yet (`size` = 0): voice / video notes uploaded while recording.
+  optional bool streaming = 12;
+}
+
+message UploadSession {
+  int64 file_id = 1;
+  uint32 part_size = 2;
+  uint32 part_count = 3;
+  bool deduplicated = 4;
+  // Pending uploads are dropped after this time.
+  int64 expires_at_ms = 5;
+}
+
+message PartChecksum {
+  uint32 index = 1;
+  // SHA-256 of the part bytes.
+  bytes sha256 = 2;
+  // Streaming uploads: the length of this part (only the last may be < 512 KiB; omitted
+  // = 512 KiB). Ignored for uploads of known size.
+  optional uint32 size = 3;
+}
+
+message GetPartUrlsRequest {
+  int64 file_id = 1;
+  // ≤ 64 parts per call.
+  repeated PartChecksum parts = 2;
+}
+
+message HttpHeader {
+  string name = 1;
+  string value = 2;
+}
+
+message PresignedPart {
+  uint32 index = 1;
+  string method = 2;
+  string url = 3;
+  // Must be sent exactly as given (they are signed).
+  repeated HttpHeader headers = 4;
+  int64 expires_at_ms = 5;
+}
+
+message PartUrls {
+  repeated PresignedPart parts = 1;
+}
+
+message GetUploadStatusRequest {
+  int64 file_id = 1;
+}
+
+message UploadStatus {
+  int64 file_id = 1;
+  bool complete = 2;
+  uint32 part_count = 3;
+  // Parts the server has issued URLs for (with their registered SHA-256).
+  repeated PartChecksum parts = 4;
+  // Of those, the parts storage holds with exactly the signed bytes — resume
+  // sends everything else.
+  repeated uint32 stored = 5;
+}
+
+message CompleteUploadRequest {
+  int64 file_id = 1;
+  // SHA-256 of every part, in order; must match the registered checksums.
+  repeated bytes part_sha256 = 2;
+  // Streaming uploads: the final size in bytes (required for them, ignored otherwise).
+  optional int64 size = 3;
+}
+
+message UploadedFile {
+  int64 file_id = 1;
+  int64 size = 2;
+  string content_type = 3;
+  bytes file_reference = 4;
+}
+
+message GetFileRequest {
+  int64 file_id = 1;
+  bytes file_reference = 2;
+  // First part to return (default 0) and how many (default all, ≤ 64).
+  optional uint32 first_part = 3;
+  optional uint32 part_count = 4;
+  // Layer 22: a server-made copy instead of the original: a PhotoSize / VideoQuality type
+  // ("m", "x", "y", "w", "q480", "q720"). Same file_reference. Absent = the original.
+  optional string variant = 20;
+}
+
+message FileDownload {
+  int64 file_id = 1;
+  int64 size = 2;
+  string content_type = 3;
+  uint32 part_size = 4;
+  uint32 part_count = 5;
+  repeated PresignedPart parts = 6;
+  // Layer 3: the whole file at one URL on the user-content site (local storage; absent
+  // with S3): `GET` with `Range`, valid while `file_reference` is. Usable directly as
+  // `<img src>` / `<video src>` for photos, video and audio; other types download as an
+  // attachment.
+  optional string url = 7;
+  // Layer 22: the variant returned; absent = the original (also from servers that do not know
+  // variants: compare before using the bytes as the copy you asked for).
+  optional string variant = 20;
+}

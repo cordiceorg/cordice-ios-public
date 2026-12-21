@@ -1,0 +1,224 @@
+# XcodeGen spec for the Cordice iOS app (https://github.com/yonaskolb/XcodeGen).
+# The .xcodeproj is generated, not committed:
+#   scripts/gen-proto.sh && xcodegen generate && open Cordice.xcodeproj
+name: Cordice
+
+options:
+  bundleIdPrefix: org.cordice
+  deploymentTarget:
+    # Liquid Glass (glassEffect, GlassEffectContainer, glass toolbars / tab bar) needs the iOS 26 SDK.
+    iOS: "26.0"
+  developmentLanguage: ru
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  SwiftProtobuf:
+    url: https://github.com/apple/swift-protobuf.git
+    # Must equal SWIFT_PROTOBUF_VERSION in scripts/gen-proto.sh (generated code ↔ runtime).
+    exactVersion: 1.32.0
+  # Calls and voice rooms (the server hands out LiveKit tokens: voice.getToken).
+  # CallsMedia uses manual audio-session control (AudioManager.audioSession.isAutomaticConfigurationEnabled,
+  # setEngineAvailability) for CallKit — present in current 2.x; `from:` resolves the newest 2.x.
+  # Calls E2EE (cordice-docs/security/calls-e2ee.md) needs 2.19.0+: KeyProviderOptions(keyRingSize:,
+  # discardFrameWhenCryptorNotReady:) and setCurrentKeyIndex moving live senders to the new key
+  # (before 2.19 local senders keep encrypting with ring slot 0).
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift.git
+    from: 2.19.0
+
+targets:
+  # Protocol + data layer: generated protobuf types, RPC client, pure models.
+  CordiceKit:
+    type: framework
+    platform: iOS
+    sources:
+      - path: CordiceKit/Sources
+      - path: Cordice/Generated
+        group: CordiceKit
+      # Its own privacy manifest: UserDefaults (Links) and systemUptime (PtsTracker).
+      - path: CordiceKit/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: SwiftProtobuf
+        product: SwiftProtobuf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.cordice.app.kit
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+
+  Cordice:
+    type: application
+    platform: iOS
+    sources:
+      - path: Cordice
+        excludes:
+          - "Generated"
+          - "Generated/**"
+          - "Resources/Emoji"
+          - "Resources/Emoji/**"
+          - "PrivacyInfo.xcprivacy"
+      # Privacy manifest (App Store): no tracking, what is collected, required-reason APIs.
+      - path: Cordice/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      # Twemoji pack (4009 PNGs + list) as one folder in the bundle: Bundle.main.url(forResource: "Emoji", withExtension: nil).
+      - path: Cordice/Resources/Emoji
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: CordiceKit
+      - target: NotificationService
+      - package: LiveKit
+        product: LiveKit
+      - sdk: CallKit.framework
+      - sdk: PushKit.framework
+      - sdk: AVFoundation.framework
+    info:
+      path: Cordice/Info.plist
+      properties:
+        CFBundleDisplayName: Cordice
+        CFBundleDevelopmentRegion: ru
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        # Own encryption (X25519 + AES-GCM for call E2EE): mass-market exemption, self-classification in App Store Connect.
+        ITSAppUsesNonExemptEncryption: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # voip: PushKit wakes the app for an incoming call (CallKit rings at once), see CallsVoIP.swift.
+        # remote-notification: the silent `t: read` push takes notifications down (AppDelegate).
+        UIBackgroundModes:
+          - remote-notification
+          - audio
+          - voip
+        UIAppFonts:
+          - Onest-Regular.ttf
+          - Onest-Medium.ttf
+          - Onest-SemiBold.ttf
+          - Onest-Bold.ttf
+        NSMicrophoneUsageDescription: Cordice нужен микрофон для звонков, голосовых и видеосообщений.
+        NSCameraUsageDescription: Cordice нужна камера для видеозвонков, кружков, фото и сканирования QR-кодов.
+        NSPhotoLibraryUsageDescription: Cordice нужен доступ к фото, чтобы ты мог отправить их в чат.
+        NSPhotoLibraryAddUsageDescription: Cordice сохранит фото и видео из чатов в твою медиатеку.
+        # The attach sheet's grid follows the library itself: no system prompt on every launch with limited access.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        NSLocationWhenInUseUsageDescription: Cordice покажет тебя на карте, чтобы ты мог отправить в чат своё местоположение или точку рядом. Геопозиция уходит только в тот чат, куда ты её отправишь.
+        NSFaceIDUsageDescription: Cordice открывается по Face ID, если ты включил код-пароль.
+        NSContactsUsageDescription: Cordice найдёт друзей из адресной книги. Отправляются только хэши номеров и почты, сами контакты не отправляются.
+        CFBundleURLTypes:
+          - CFBundleURLName: org.cordice.app
+            CFBundleURLSchemes:
+              - cordice
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # Development servers on the local network (ws://<IP>:8080/rpc).
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Нужно для подключения к серверу Cordice в твоей локальной сети.
+        # Communication notifications (the sender's photo and name on a message push): the extension
+        # donates an incoming INSendMessageIntent, see NotificationService.swift.
+        NSUserActivityTypes:
+          - INSendMessageIntent
+    entitlements:
+      path: Cordice/Cordice.entitlements
+      properties:
+        aps-environment: $(APS_ENVIRONMENT)
+        # Communication notifications; must also be enabled for the App ID (Push Notifications →
+        # Communication Notifications) so the provisioning profile carries it.
+        com.apple.developer.usernotifications.communication: true
+        # crdc.xyz/<user>, /+<code>, cordice.org/@user, /i/<code>… open the app (needs
+        # apple-app-site-association on each host). The personal-address domain is added when it exists.
+        com.apple.developer.associated-domains:
+          - applinks:crdc.xyz
+          - applinks:cordice.org
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.cordice.app
+        PRODUCT_NAME: Cordice
+        APS_ENVIRONMENT: development
+      configs:
+        Release:
+          APS_ENVIRONMENT: production
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  # Turns the server's placeholder alert into «sender — text» (payload `p`): a communication
+  # notification with the sender's photo, «Ответить» / «Прочитано», one thread per chat.
+  NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NotificationService
+        excludes:
+          - "PrivacyInfo.xcprivacy"
+      - path: NotificationService/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - target: CordiceKit
+        embed: false
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: Cordice
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+          # Communication notifications: the incoming INSendMessageIntent it donates (sender's photo).
+          NSExtensionAttributes:
+            IntentsSupported:
+              - INSendMessageIntent
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.cordice.app.notifications
+        TARGETED_DEVICE_FAMILY: "1"
+
+  # Pure parts: frame codec, pts tracking, phone / e-mail rules, RPC client on a fake transport,
+  # calls E2EE crypto and key leader logic.
+  CordiceKitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: CordiceKitTests
+      # Calls E2EE test vectors: the one file web, Android and iOS check against (CallCryptoTests).
+      - path: proto/vectors/calls-e2ee-vectors.json
+        buildPhase: resources
+    dependencies:
+      - target: CordiceKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.cordice.app.kit.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Cordice:
+    build:
+      targets:
+        Cordice: all
+        CordiceKitTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - CordiceKitTests
+    archive:
+      config: Release

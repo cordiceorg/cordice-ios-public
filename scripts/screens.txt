@@ -1,0 +1,63 @@
+# Screens for scripts/screenshots.sh: «name|launch arguments» (the app gets -cordiceDemo YES as well).
+# Signed out
+auth-intro|-demoSignedOut YES -cordice.introSeen NO
+auth-email|-demoSignedOut YES -cordice.introSeen YES
+auth-code|-demoSignedOut YES -cordice.introSeen YES -demoAuth code
+auth-name|-demoSignedOut YES -cordice.introSeen YES -demoAuth name
+auth-username|-demoSignedOut YES -cordice.introSeen YES -demoAuth username
+auth-two-factor|-demoSignedOut YES -cordice.introSeen YES -demoAuth twoFactor
+auth-qr|-demoSignedOut YES -cordice.introSeen YES -demoAuth qr
+auth-stop-too-many|-demoSignedOut YES -cordice.introSeen YES -demoAuth tooMany
+auth-stop-disabled|-demoSignedOut YES -cordice.introSeen YES -demoAuth disabled
+auth-stop-alpha|-demoSignedOut YES -cordice.introSeen YES -demoAuth alpha
+# After sign-up
+onboarding|-cordice.setupPending YES
+# Tabs
+chats|-demoTab chats
+calls|-demoTab calls
+contacts|-demoTab contacts
+me|-demoTab me
+# Chats
+chat-dm|-demoTab chats -demoRoute chat:1
+chat-group|-demoTab chats -demoRoute chat:3
+chat-channel|-demoTab chats -demoRoute chat:5
+chat-media|-demoTab chats -demoRoute chat:1,media:1
+profile-user|-demoTab chats -demoRoute chat:1,user:1001
+profile-group|-demoTab chats -demoRoute chat:3,group:3
+archive|-demoTab chats -demoRoute archive
+mentions|-demoTab chats -demoRoute mentions
+discover|-demoTab chats -demoRoute discover
+new-group|-demoTab chats -demoRoute newGroup
+new-server|-demoTab chats -demoRoute newServer
+# Overlays
+create|-demoTab chats -demoOverlay create
+story-composer|-demoTab chats -demoOverlay storyComposer
+notice|-demoTab chats -demoOverlay notice
+toast|-demoTab chats -demoOverlay toast
+# Settings («Профиль» pages)
+settings-profile|-demoTab me -demoRoute settings:profile
+settings-edit|-demoTab me -demoRoute settings:edit
+settings-username|-demoTab me -demoRoute settings:username
+settings-emoji-avatar|-demoTab me -demoRoute settings:emojiAvatar
+settings-privacy|-demoTab me -demoRoute settings:privacy
+settings-blocked|-demoTab me -demoRoute settings:blocked
+settings-devices|-demoTab me -demoRoute settings:devices
+settings-two-factor|-demoTab me -demoRoute settings:twoFactor
+settings-passcode|-demoTab me -demoRoute settings:passcode
+settings-folders|-demoTab me -demoRoute settings:folders
+settings-language|-demoTab me -demoRoute settings:language
+settings-energy|-demoTab me -demoRoute settings:energy
+settings-notifications|-demoTab me -demoRoute settings:notifications
+settings-notifications-servers|-demoTab me -demoRoute settings:notificationsServers
+settings-quiet-hours|-demoTab me -demoRoute settings:quietHours
+settings-appearance|-demoTab me -demoRoute settings:appearance
+settings-dock|-demoTab me -demoRoute settings:dock
+settings-data|-demoTab me -demoRoute settings:data
+settings-player|-demoTab me -demoRoute settings:player
+settings-stickers|-demoTab me -demoRoute settings:stickers
+settings-about|-demoTab me -demoRoute settings:about
+settings-legal|-demoTab me -demoRoute settings:legal
+settings-licenses|-demoTab me -demoRoute settings:licenses
+settings-permissions|-demoTab me -demoRoute settings:permissions
+settings-help|-demoTab me -demoRoute settings:help
+settings-delete|-demoTab me -demoRoute settings:delete

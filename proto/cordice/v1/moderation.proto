@@ -1,0 +1,124 @@
+// Cordice client API — `moderation.*` (layer 2): reports and the server moderation
+// queue.
+syntax = "proto3";
+
+package cordice.v1;
+
+service ModerationService {
+  // Reports a message, a person, a server or (layer 21) a whole chat. Reports about server-channel messages go
+  // to that server's moderation queue; the rest to Cordice staff. Repeating a report
+  // returns the open one.
+  rpc Report(ReportRequest) returns (AbuseReport) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The server's queue (MANAGE_MESSAGES).
+  rpc GetQueue(GetQueueRequest) returns (ReportList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Closes a report, optionally acting on it (with the moderator's own permissions).
+  rpc Resolve(ResolveRequest) returns (AbuseReport);
+}
+
+enum ReportReason {
+  REPORT_REASON_UNSPECIFIED = 0;
+  REPORT_REASON_SPAM = 1;
+  REPORT_REASON_ABUSE = 2;
+  REPORT_REASON_ILLEGAL = 3;
+  REPORT_REASON_CSAM = 4;
+  REPORT_REASON_IMPERSONATION = 5;
+  REPORT_REASON_OTHER = 6;
+  // Layer 21: pornography / sexually explicit content (urgent in public spaces).
+  REPORT_REASON_PORN = 7;
+  // Layer 21: shocking or nude media posted without a spoiler / 18+ label.
+  REPORT_REASON_SENSITIVE = 8;
+}
+
+message ReportTargetMessage {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+message ReportTargetUser {
+  int64 user_id = 1;
+}
+
+message ReportTargetServer {
+  int64 server_id = 1;
+}
+
+// Layer 21: a whole group, broadcast or server channel (goes to Cordice staff).
+message ReportTargetConversation {
+  int64 conversation_id = 1;
+}
+
+// Message franking for E2EE reports: stored now, verified once franking ships.
+message Franking {
+  // Server tag over the envelope.
+  optional bytes tag = 1;
+  // The sender's commitment to the plaintext (inside the MLS message).
+  optional bytes commitment = 2;
+  // Opening key revealed by the reporter.
+  optional bytes key = 3;
+}
+
+message ReportRequest {
+  oneof target {
+    ReportTargetMessage message = 1;
+    ReportTargetUser user = 2;
+    ReportTargetServer server = 3;
+    ReportTargetConversation conversation = 8;
+  }
+  ReportReason reason = 4;
+  optional string details = 5;
+  // E2EE messages only: the decrypted text the reporter vouches for.
+  optional string plaintext = 6;
+  optional Franking franking = 7;
+}
+
+message AbuseReport {
+  int64 id = 1;
+  // message | user | server | conversation
+  string target_type = 2;
+  int64 target_id = 3;
+  optional int64 conversation_id = 4;
+  optional int64 message_id = 5;
+  optional int64 server_id = 6;
+  ReportReason reason = 7;
+  optional string details = 8;
+  // Message snapshot (plaintext chats) or the reporter's text (E2EE), as JSON.
+  optional string evidence_json = 9;
+  bool franked = 10;
+  optional bool franking_verified = 11;
+  // open | reviewing | resolved | dismissed
+  string status = 12;
+  optional string resolution = 13;
+  int64 created_at_ms = 14;
+}
+
+message GetQueueRequest {
+  int64 server_id = 1;
+  // Closed reports instead of open ones.
+  bool closed = 2;
+  optional int64 before = 3;
+  optional uint32 limit = 4;
+}
+
+message ReportList {
+  repeated AbuseReport reports = 1;
+}
+
+enum ModerationAction {
+  MODERATION_ACTION_UNSPECIFIED = 0;
+  // Dismiss without action.
+  MODERATION_ACTION_NONE = 1;
+  MODERATION_ACTION_DELETE_MESSAGE = 2;
+  MODERATION_ACTION_KICK = 3;
+  MODERATION_ACTION_BAN = 4;
+}
+
+message ResolveRequest {
+  int64 server_id = 1;
+  int64 report_id = 2;
+  ModerationAction action = 3;
+  optional string note = 4;
+}

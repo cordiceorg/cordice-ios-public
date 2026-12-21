@@ -1,0 +1,6 @@
+# Weekly dependency updates (security fixes arrive as separate PRs immediately).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

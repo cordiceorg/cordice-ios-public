@@ -1,0 +1,14 @@
+// Shared by every target and configuration (project.yml → configFiles).
+//
+// Signing: put your Apple Developer team in Config/Local.xcconfig (gitignored):
+//     DEVELOPMENT_TEAM = ABCDE12345
+// so `xcodegen generate` never loses it.
+
+// The same version as Android: MARKETING_VERSION = versionName,
+// CURRENT_PROJECT_VERSION = versionCode. TestFlight refuses a build number it has seen: raise it every upload.
+MARKETING_VERSION = 0.2.3
+CURRENT_PROJECT_VERSION = 2003
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

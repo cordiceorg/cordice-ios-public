@@ -1,0 +1,399 @@
+// Cordice client API — `stickers.*` and `gifs.*` (layer 14), like Telegram's.
+//
+// Stickers come in sets: a set is a sticker pack (kind STICKERS) or a custom-emoji pack
+// (kind EMOJI — small pictures used inside text). Anyone can make a set
+// (stickers.createSet, then add pictures over REST: `POST /api/v1/stickers/sets/{id}/stickers`
+// with the image as the body, `?emoji=😀`) and share it by its link `crdc.xyz/addstickers/<name>`;
+// others install it (stickers.installSet) and see it in their picker (stickers.getMySets).
+// Pictures are public files on the user-content site (WebP/PNG, WebM video, GIF, TGS — gzipped
+// Lottie), ≤ 512 px. The server reads the size from the file itself; a WebM with sound or longer
+// than 3 s is refused; a TGS must be 512×512, ≤ 60 fps, ≤ 3 s, ≤ 64 KB.
+//
+// Like Telegram's picker: «Избранные» (stickers.getFaves / faveSticker, ≤ 10), «Недавние»
+// (stickers.getRecent, ≤ 20; removeRecent drops one or clears them), then installed sets.
+// Typing a single emoji in the composer suggests stickers for it (stickers.searchStickers).
+//
+//   send a sticker:   messages.send(media = InputMedia{sticker_id})   → MessageMedia.sticker
+//   send a GIF:       gifs.getSaved → messages.send(media = InputMedia{gif_id})
+//                     → MessageMedia.gif (an MP4 clip in the public store)
+//   custom emoji:     the text carries the fallback emoji, `content_json.custom_emoji` marks
+//                     where pictures replace them ([{"offset","length","id"}], UTF-16 units);
+//                     stickers.getCustomEmoji resolves ids the client hasn't seen.
+//
+// «Мои GIF»: there is no GIF search. A GIF or a short MP4 goes up over REST
+// (`POST /api/v1/gifs`, the file as the body, ≤ 10 MB); the server makes an MP4 without sound
+// and a still preview, keeps them in the public store and adds the clip to my saved ones.
+// A GIF someone sent me is saved with gifs.save (MessageMediaGif.gif.id).
+//
+// Гифотека (docs/gif-service): a separate GIF catalog with its own rules; this server is its
+// client and passes nothing about who searches. gifs.getCatalog says whether it is connected
+// (empty: show only «Мои GIF»). The GIF tab: empty search → my saved GIFs, then gifs.search
+// with an empty query (trending); typing → gifs.search. Sending a catalog GIF: gifs.import
+// (the server copies the clip into our store) → messages.send(InputMedia{gif_id}).
+// gifs.publish puts one of my own uploads into the catalog; gifs.report reports a catalog GIF.
+//
+// GIF packs (like sticker sets) and «Избранные» GIFs: gifs.createPack / addToPack / getMyPacks / …,
+// gifs.getFaves / gifs.fave; a pack is shared by `crdc.xyz/addgifs/<short_name>`.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+service StickersService {
+  // My installed sets, in my order, with their stickers.
+  rpc GetMySets(GetMyStickerSetsRequest) returns (StickerSetList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One set by id or by its short name (to preview before installing).
+  rpc GetSet(GetStickerSetRequest) returns (StickerSet) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Public sets matching a query; an empty query lists featured ones.
+  rpc SearchSets(SearchStickerSetsRequest) returns (StickerSetList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc InstallSet(StickerSetRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc UninstallSet(StickerSetRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc ReorderSets(ReorderStickerSetsRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Stickers I sent lately (newest first, ≤ 20).
+  rpc GetRecent(GetRecentStickersRequest) returns (StickerList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Custom emoji by id (for text that uses packs I don't have).
+  rpc GetCustomEmoji(GetCustomEmojiRequest) returns (StickerList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // My own sets: make, rename, remove a sticker, delete.
+  rpc CreateSet(CreateStickerSetRequest) returns (StickerSet);
+  rpc EditSet(EditStickerSetRequest) returns (StickerSet);
+  rpc RemoveSticker(RemoveStickerRequest) returns (StickerSet);
+  rpc DeleteSet(StickerSetRef) returns (Empty);
+  // «Избранные» (newest first, ≤ 10).
+  rpc GetFaves(GetFaveStickersRequest) returns (StickerList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // «В избранное» / «Убрать из избранного»; past the limit the oldest drops out.
+  rpc FaveSticker(FaveStickerRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // «Удалить из недавних» / «Очистить».
+  rpc RemoveRecent(RemoveRecentStickerRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Stickers for one emoji: my installed sets first, then public sets (suggestions).
+  rpc SearchStickers(SearchStickersRequest) returns (StickerList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // My own sets: a picture's emoji, the order of pictures.
+  rpc EditSticker(EditStickerRequest) returns (StickerSet);
+  rpc ReorderStickers(ReorderStickersRequest) returns (StickerSet);
+}
+
+service GifsService {
+  // My saved GIFs («Мои GIF»), newest first (≤ 200). Clients older than this ask for
+  // gifs.search / gifs.getRecent, get METHOD_INVALID and hide their GIF tab.
+  rpc GetSaved(GetSavedGifsRequest) returns (GifList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds a GIF from a message (MessageMediaGif.gif.id) to my saved ones.
+  rpc Save(GifRef) returns (Gif) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc Remove(GifRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Гифотека: connected or not, and the links for the attribution line.
+  rpc GetCatalog(GetGifCatalogRequest) returns (GifCatalog) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Catalog search; an empty query is trending. 18+ is never returned.
+  rpc Search(SearchGifsRequest) returns (CatalogGifList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Our copy of a catalog GIF, to send as InputMedia.gif_id.
+  rpc Import(CatalogGifRef) returns (Gif) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Publishes one of my own uploaded GIFs to the catalog.
+  rpc Publish(PublishGifRequest) returns (PublishGifResult);
+  rpc Report(ReportCatalogGifRequest) returns (Empty);
+
+  // GIF packs, like sticker sets: anyone makes a pack of GIFs (any GIF id — from a message,
+  // «Мои GIF», gifs.import or a fresh upload over `POST /api/v1/gifs`), shares
+  // `crdc.xyz/addgifs/<short_name>`; others install it into their GIF panel. ≤ 30 own packs,
+  // ≤ 200 GIFs a pack.
+  //
+  // My installed packs, in my order, with their GIFs (`own`: my own packs, installed or not).
+  rpc GetMyPacks(GetMyGifPacksRequest) returns (GifPackList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One pack by id or by its short name (public: to look before installing).
+  rpc GetPack(GetGifPackRequest) returns (GifPack) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc InstallPack(GifPackRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc UninstallPack(GifPackRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc ReorderPacks(ReorderGifPacksRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // My own packs: make (it is installed at once), rename / choose the icon, delete.
+  rpc CreatePack(CreateGifPackRequest) returns (GifPack);
+  rpc EditPack(EditGifPackRequest) returns (GifPack);
+  rpc DeletePack(GifPackRef) returns (Empty);
+  // A GIF to the end of my pack (already there: nothing changes), out of it, the order.
+  rpc AddToPack(GifPackItemRequest) returns (GifPack) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc RemoveFromPack(GifPackItemRequest) returns (GifPack) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc ReorderPack(ReorderGifPackRequest) returns (GifPack) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // «Избранные» GIFs (newest first, ≤ 50) — first in the GIF panel.
+  rpc GetFaves(GetFaveGifsRequest) returns (GifList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // «В избранное» / «Убрать из избранного»; past the limit the oldest drops out.
+  rpc Fave(FaveGifRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GetMyStickerSetsRequest {
+  // Only this kind; unspecified — both.
+  StickerSetKind kind = 1;
+}
+
+message GetStickerSetRequest {
+  optional int64 id = 1;
+  optional string short_name = 2;
+}
+
+message SearchStickerSetsRequest {
+  string query = 1;
+  StickerSetKind kind = 2;
+  optional int32 limit = 3;
+}
+
+message StickerSetRef {
+  int64 set_id = 1;
+}
+
+message ReorderStickerSetsRequest {
+  repeated int64 set_ids = 1;
+}
+
+message GetRecentStickersRequest {}
+
+message GetCustomEmojiRequest {
+  repeated int64 ids = 1;
+}
+
+message CreateStickerSetRequest {
+  // 4–32 characters: letters, digits, `_`; becomes `crdc.xyz/addstickers/<short_name>`.
+  string short_name = 1;
+  string title = 2;
+  StickerSetKind kind = 3;
+}
+
+message EditStickerSetRequest {
+  int64 set_id = 1;
+  optional string title = 2;
+  // The sticker shown as the set's icon.
+  optional int64 thumb_sticker_id = 3;
+}
+
+message RemoveStickerRequest {
+  int64 sticker_id = 1;
+}
+
+message GetFaveStickersRequest {}
+
+message FaveStickerRequest {
+  int64 sticker_id = 1;
+  // True: take it out of «Избранные».
+  bool unfave = 2;
+}
+
+message RemoveRecentStickerRequest {
+  // One sticker out of «Недавние»…
+  optional int64 sticker_id = 1;
+  // …or all of them.
+  bool all = 2;
+}
+
+message SearchStickersRequest {
+  string emoji = 1;
+  // Default 30, at most 50.
+  optional int32 limit = 2;
+}
+
+message EditStickerRequest {
+  int64 sticker_id = 1;
+  optional string emoji = 2;
+}
+
+message ReorderStickersRequest {
+  int64 set_id = 1;
+  // The set's pictures in their new order (all of them, or the first ones).
+  repeated int64 sticker_ids = 2;
+}
+
+message StickerSetList {
+  repeated StickerSet sets = 1;
+}
+
+message StickerList {
+  repeated Sticker stickers = 1;
+}
+
+message GetSavedGifsRequest {}
+
+message GifRef {
+  string gif_id = 1;
+}
+
+message GetGifCatalogRequest {}
+
+message GifCatalog {
+  // False: no catalog; hide search, publish and report.
+  bool enabled = 1;
+  // «Гифотека».
+  string name = 2;
+  string site_url = 3;
+  // Its Community Guidelines and Terms — the attribution line links here.
+  string rules_url = 4;
+  string terms_url = 5;
+}
+
+message SearchGifsRequest {
+  string query = 1;
+  // From CatalogGifList.next_offset.
+  int32 offset = 2;
+}
+
+// A catalog result (shown straight from the catalog's media site).
+message CatalogGif {
+  string catalog_id = 1;
+  // The clip: MP4, no sound, loops.
+  string url = 2;
+  string preview_url = 3;
+  int32 width = 4;
+  int32 height = 5;
+  string title = 6;
+  bool ai_generated = 7;
+  // The author's name, when they chose to show it.
+  optional string author = 8;
+  // The GIF's page on the catalog's site.
+  string page_url = 9;
+}
+
+message CatalogGifList {
+  repeated CatalogGif gifs = 1;
+  // Absent: no more.
+  optional int32 next_offset = 2;
+}
+
+message CatalogGifRef {
+  string catalog_id = 1;
+}
+
+message PublishGifRequest {
+  // One of my own uploads (gifs.getSaved; not a GIF someone else sent).
+  string gif_id = 1;
+  string title = 2;
+  // Tags, optionally with a language: «кот», «ru:кот», «en:cat», «uz:mushuk».
+  repeated string tags = 3;
+  bool nsfw = 4;
+  bool ai_generated = 5;
+  // Sign it with my display name; otherwise «Аноним».
+  bool show_name = 6;
+  // I accept the catalog's Terms and Community Guidelines (required).
+  bool accept_terms = 7;
+}
+
+message PublishGifResult {
+  string catalog_id = 1;
+  // Waits for the catalog's moderators before it shows in search.
+  bool pending = 2;
+}
+
+message ReportCatalogGifRequest {
+  string catalog_id = 1;
+  // minors | extremism | non_consensual | threats | hate | violence | sexual |
+  // missing_nsfw | missing_ai | copyright | spam | other
+  string reason = 2;
+  optional string comment = 3;
+}
+
+message GifList {
+  repeated Gif gifs = 1;
+  reserved 2;
+}
+
+message GetMyGifPacksRequest {
+  // My own packs (installed or not) instead of the installed ones.
+  bool own = 1;
+}
+
+message GetGifPackRequest {
+  optional int64 id = 1;
+  optional string short_name = 2;
+}
+
+message GifPackRef {
+  int64 pack_id = 1;
+}
+
+message ReorderGifPacksRequest {
+  repeated int64 pack_ids = 1;
+}
+
+message CreateGifPackRequest {
+  // 4–32 characters: letters, digits, `_`, a letter first; becomes `crdc.xyz/addgifs/<short_name>`.
+  string short_name = 1;
+  // ≤ 64 characters.
+  string title = 2;
+}
+
+message EditGifPackRequest {
+  int64 pack_id = 1;
+  optional string title = 2;
+  // A GIF of the pack shown as its icon.
+  optional string thumb_gif_id = 3;
+}
+
+message GifPackItemRequest {
+  int64 pack_id = 1;
+  string gif_id = 2;
+}
+
+message ReorderGifPackRequest {
+  int64 pack_id = 1;
+  // The pack's GIFs in their new order (all of them, or the first ones).
+  repeated string gif_ids = 2;
+}
+
+message GifPackList {
+  repeated GifPack packs = 1;
+}
+
+message GetFaveGifsRequest {}
+
+message FaveGifRequest {
+  string gif_id = 1;
+  // True: take it out of «Избранные».
+  bool unfave = 2;
+}

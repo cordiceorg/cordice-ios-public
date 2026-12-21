@@ -1,0 +1,985 @@
+// Cordice client API — `conversations.*`, `messages.*`.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+// ---------------------------------------------------------------- conversations.*
+
+service ConversationsService {
+  // The caller's conversations, most recent first.
+  rpc GetConversations(GetConversationsRequest) returns (ConversationList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetConversation(GetConversationRequest) returns (Conversation) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Returns the existing DM if there is one.
+  rpc CreateDm(CreateDmRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc CreateGroup(CreateGroupRequest) returns (Conversation);
+  // Moves the read marker forward (TL `messages.readHistory`).
+  rpc ReadHistory(ReadHistoryRequest) returns (ReadState) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Typing indicator, at most one per 3 s is forwarded (TL `messages.setTyping`).
+  rpc SetTyping(SetTypingRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Groups: title / description (owner, admins), people (any member adds; owner / admins
+  // remove), admins (owner), leaving. Not for E2EE groups yet (membership goes through MLS).
+  rpc EditGroup(EditGroupRequest) returns (Conversation);
+  rpc AddGroupMembers(AddGroupMembersRequest) returns (Conversation);
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (Conversation);
+  rpc SetGroupAdmin(SetGroupAdminRequest) returns (Conversation);
+  rpc LeaveGroup(LeaveGroupRequest) returns (Empty);
+  // Layer 11: what plain members may do and slow mode (admin with CHANGE_INFO). Slow mode
+  // steps: 0, 10, 30, 60, 300, 900, 3600, 21600 s.
+  rpc SetGroupPermissions(SetGroupPermissionsRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: makes someone an admin with these rights and title, or (no rights) a member
+  // again. The owner, or an admin with ADD_ADMINS granting only its own rights.
+  rpc SetGroupAdminRights(SetGroupAdminRightsRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: a member may do only `rights` until `until_ms`; no rights — lifted (admin
+  // with BAN).
+  rpc RestrictGroupMember(RestrictGroupMemberRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: invite links of a group (admin with INVITE): https://cordice.org/+code.
+  rpc CreateGroupInvite(CreateGroupInviteRequest) returns (GroupInvite);
+  rpc GetGroupInvites(GroupRef) returns (GroupInviteList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RevokeGroupInvite(RevokeGroupInviteRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // What a link leads to; joining adds me, or leaves a request when the link wants one.
+  rpc CheckGroupInvite(GroupInviteCode) returns (GroupInvitePreview) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc JoinGroupByInvite(GroupInviteCode) returns (JoinGroupResult);
+  rpc GetJoinRequests(GroupRef) returns (JoinRequestList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ResolveJoinRequest(ResolveJoinRequestRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: auto-delete (0, 86400, 604800, 2592000 s; DMs: either side; groups and
+  // channels: CHANGE_INFO) and, for groups, whether new members see the history.
+  rpc SetChatOptions(SetChatOptionsRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: broadcast channels — I own a new one; the address makes it public.
+  rpc CreateBroadcast(CreateBroadcastRequest) returns (Conversation);
+  // Address (empty — private), signatures, comments (owner / admin with CHANGE_INFO). Title,
+  // description and photo: editGroup / the group photo, as for groups.
+  rpc EditBroadcast(EditBroadcastRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetBroadcastPreview(BroadcastRef) returns (BroadcastPreview) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Public channels by title or address, the biggest first.
+  rpc SearchBroadcasts(SearchBroadcastsRequest) returns (BroadcastPreviewList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc JoinBroadcast(BroadcastRef) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc LeaveBroadcast(GroupRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteBroadcast(GroupRef) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 11: statistics of a channel (owner and admins).
+  rpc GetBroadcastStats(BroadcastStatsRequest) returns (BroadcastStats) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 5: clears the history of a DM / group up to now — for me (the chat leaves my
+  // list until a new message), or in a DM for both (the messages are deleted).
+  rpc ClearHistory(ClearHistoryRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 6: forbids / allows forwarding and saving from a DM (either side), group or
+  // broadcast channel (owner, admins). Everyone gets `newConversation`.
+  rpc SetNoForwards(SetNoForwardsRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Reactions: which reactions members may put — groups (admin with CHANGE_INFO), broadcasts
+  // (owner, admins), server channels (MANAGE_CHANNELS). Reactions already there stay. Everyone
+  // gets `newConversation`.
+  rpc SetChatReactions(SetChatReactionsRequest) returns (Conversation) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message SetChatReactionsRequest {
+  int64 conversation_id = 1;
+  ChatReactions reactions = 2;
+}
+
+message SetNoForwardsRequest {
+  int64 conversation_id = 1;
+  bool enabled = 2;
+}
+
+message ClearHistoryRequest {
+  int64 conversation_id = 1;
+  // DMs only: delete the messages for both participants.
+  bool for_everyone = 2;
+}
+
+message GetConversationsRequest {
+  optional int64 before = 1;
+  // 1–100, default 50.
+  optional uint32 limit = 2;
+  // Layer 25: true — only my archive, false — only chats outside it; absent — all (older clients).
+  optional bool archived = 3;
+  // Also return the top message of each conversation and its author (ConversationList.messages /
+  // users), like Telegram's messages.getDialogs — no history call per row for the previews.
+  bool with_top_messages = 4;
+}
+
+message ConversationList {
+  repeated Conversation conversations = 1;
+  // Pass as `before` to get the next page.
+  optional int64 next_before = 2;
+  // With `with_top_messages`: the newest message of each conversation that has one (main chat, no
+  // thread replies — as getHistory shows it to the caller), in no particular order.
+  repeated Message messages = 3;
+  // With `with_top_messages`: the authors of `messages` other than the caller and the DM partners
+  // (those come in Conversation.peer_user), as the caller may see them.
+  repeated User users = 4;
+}
+
+message GetConversationRequest {
+  int64 conversation_id = 1;
+}
+
+message CreateDmRequest {
+  int64 user_id = 1;
+}
+
+message EditGroupRequest {
+  int64 conversation_id = 1;
+  optional string title = 2;
+  // Empty string clears the description.
+  optional string about = 3;
+}
+
+message AddGroupMembersRequest {
+  int64 conversation_id = 1;
+  repeated int64 user_ids = 2;
+}
+
+message RemoveGroupMemberRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+}
+
+message SetGroupAdminRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  bool admin = 3;
+}
+
+message LeaveGroupRequest {
+  int64 conversation_id = 1;
+}
+
+// ---------------------------------------------------------------- layer 11: group admin
+
+message SetGroupPermissionsRequest {
+  int64 conversation_id = 1;
+  // GroupRight bits.
+  uint64 member_rights = 2;
+  int32 slowmode_seconds = 3;
+}
+
+message SetGroupAdminRightsRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  // GroupAdminRight bits; absent — a plain member again.
+  optional uint64 rights = 3;
+  // Shown instead of «админ» (≤ 16 characters).
+  optional string title = 4;
+}
+
+message RestrictGroupMemberRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  // GroupRight bits the member keeps; absent — the restriction is lifted.
+  optional uint64 rights = 3;
+  optional int64 until_ms = 4;
+}
+
+message GroupRef {
+  int64 conversation_id = 1;
+}
+
+message CreateGroupInviteRequest {
+  int64 conversation_id = 1;
+  optional string title = 2;
+  // Absent — never expires.
+  optional int64 expire_in_sec = 3;
+  // 0 — unlimited.
+  int32 max_uses = 4;
+  // Joining leaves a request for the admins.
+  bool request_needed = 5;
+}
+
+message GroupInvite {
+  string code = 1;
+  string link = 2;
+  optional string title = 3;
+  optional int64 created_by = 4;
+  int32 uses = 5;
+  int32 max_uses = 6;
+  bool request_needed = 7;
+  optional int64 expires_at_ms = 8;
+  bool revoked = 9;
+  int64 created_at_ms = 10;
+}
+
+message GroupInviteList {
+  repeated GroupInvite invites = 1;
+}
+
+message RevokeGroupInviteRequest {
+  int64 conversation_id = 1;
+  string code = 2;
+}
+
+message GroupInviteCode {
+  string code = 1;
+}
+
+message GroupInvitePreview {
+  int64 conversation_id = 1;
+  string title = 2;
+  optional string about = 3;
+  optional string avatar_url = 4;
+  int32 avatar_color = 5;
+  int32 member_count = 6;
+  bool request_needed = 7;
+  // I'm in it already / I have asked to join.
+  bool member = 8;
+  bool requested = 9;
+  // The link opens a channel (broadcast), not a group: «Подписаться», subscribers instead of members.
+  bool broadcast = 10;
+}
+
+message JoinGroupResult {
+  // Joined: the group. Otherwise the request waits for the admins.
+  optional Conversation conversation = 1;
+  bool requested = 2;
+}
+
+message JoinRequest {
+  User user = 1;
+  optional string invite_code = 2;
+  int64 created_at_ms = 3;
+}
+
+message JoinRequestList {
+  repeated JoinRequest requests = 1;
+}
+
+message CreateBroadcastRequest {
+  string title = 1;
+  optional string about = 2;
+  optional string username = 3;
+  optional int32 avatar_color = 4;
+}
+
+message EditBroadcastRequest {
+  int64 conversation_id = 1;
+  // Empty — make it private.
+  optional string username = 2;
+  optional bool sign_messages = 3;
+  optional bool comments = 4;
+}
+
+message BroadcastRef {
+  oneof target {
+    int64 conversation_id = 1;
+    string username = 2;
+  }
+}
+
+message BroadcastPreview {
+  int64 conversation_id = 1;
+  string title = 2;
+  optional string about = 3;
+  optional string avatar_url = 4;
+  int32 avatar_color = 5;
+  int32 subscribers = 6;
+  optional string username = 7;
+  bool subscribed = 8;
+}
+
+message BroadcastPreviewList {
+  repeated BroadcastPreview channels = 1;
+}
+
+message BroadcastStatsRequest {
+  int64 conversation_id = 1;
+  // "week" (default), "month", "year".
+  string period = 2;
+}
+
+message BroadcastStatsTotals {
+  int64 posts = 1;
+  int64 views = 2;
+  int64 forwards = 3;
+  int64 joined = 4;
+  int64 left = 5;
+}
+
+message BroadcastGrowthPoint {
+  // Start of the day (month for "year"), unix seconds.
+  int64 start = 1;
+  int32 joined = 2;
+  int32 left = 3;
+}
+
+message BroadcastTopPost {
+  int64 message_id = 1;
+  string excerpt = 2;
+  int64 views = 3;
+  int64 reactions = 4;
+  int64 comments = 5;
+}
+
+message BroadcastStats {
+  int64 subscribers = 1;
+  // Subscribers with notifications on, %.
+  int32 unmuted_percent = 2;
+  repeated BroadcastGrowthPoint growth = 3;
+  BroadcastStatsTotals current = 4;
+  BroadcastStatsTotals previous = 5;
+  // Views by weekday, Monday first (7 values).
+  repeated int64 views_by_weekday = 6;
+  repeated BroadcastTopPost top_posts = 7;
+}
+
+message SearchBroadcastsRequest {
+  string query = 1;
+  optional uint32 limit = 2;
+}
+
+message SetChatOptionsRequest {
+  int64 conversation_id = 1;
+  optional int32 message_ttl_seconds = 2;
+  optional bool history_for_new = 3;
+}
+
+message GetReadersRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+message ReaderList {
+  repeated User users = 1;
+}
+
+message ViewPostsRequest {
+  int64 conversation_id = 1;
+  // ≤ 100.
+  repeated int64 message_ids = 2;
+}
+
+message ResolveJoinRequestRequest {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  bool approve = 3;
+}
+
+message CreateGroupRequest {
+  string title = 1;
+  repeated int64 member_ids = 2;
+  // Defaults to true. E2EE groups are limited to 200 members.
+  optional bool e2ee = 3;
+  // MLS group id chosen by the creating client (E2EE groups).
+  optional bytes mls_group_id = 4;
+}
+
+message ReadHistoryRequest {
+  int64 conversation_id = 1;
+  int64 max_id = 2;
+}
+
+message SetTypingRequest {
+  int64 conversation_id = 1;
+  // Layer 6: what the user is doing (default: typing).
+  TypingAction action = 2;
+}
+
+// ---------------------------------------------------------------- messages.*
+
+service MessagesService {
+  // Layer 11: who in a group (≤ 100 members) has read this message (last week's only).
+  rpc GetReaders(GetReadersRequest) returns (ReaderList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 11: I saw these broadcast posts (each person counts once).
+  rpc ViewPosts(ViewPostsRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 17: the transcript of a voice or video message. The first ask starts it; poll while
+  // the state is PENDING. Shared by everyone in the chat. Not available in end-to-end chats.
+  // Layer 18: unread posts that matched my important-posts rule, oldest first (up to 100).
+  rpc GetImportantIds(GetImportantIdsRequest) returns (ImportantIds) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetVoiceTranscript(VoiceMessageRef) returns (VoiceTranscript) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 17: takeaways, questions and tasks of a finished transcript, each with its moment.
+  rpc GetVoiceSummary(VoiceMessageRef) returns (VoiceSummary) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // A page of history, oldest → newest. At most one of before/after/around/cursor.
+  rpc GetHistory(GetHistoryRequest) returns (MessagePage) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Server-side chats: body and/or media/content_json. E2EE chats: ciphertext + epoch.
+  // Retries with the same `nonce` let the client reconcile optimistic messages.
+  rpc Send(SendMessageRequest) returns (Message);
+  rpc Edit(EditMessageRequest) returns (Message) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc Delete(DeleteMessageRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Adds or removes one reaction (server-side chats only; E2EE chats send reactions
+  // as encrypted messages).
+  rpc React(ReactRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 3: pins / unpins one message (≤ 50 pins per chat). DMs: both participants;
+  // groups / broadcasts: admins; server channels: MANAGE_MESSAGES.
+  rpc Pin(PinMessageRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 3: pinned messages, most recently pinned first.
+  rpc GetPinned(GetPinnedRequest) returns (MessagePage) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 3: copies messages into another conversation (server-side chats only). If the
+  // source or the target is E2EE the call fails with E2EE_UNSUPPORTED: the client
+  // re-encrypts and sends them as new messages itself.
+  rpc Forward(ForwardMessagesRequest) returns (MessageList);
+  // Layer 3: full-text search in one server-side conversation / channel, or in every
+  // channel of a server the caller can read. E2EE chats → E2EE_UNSUPPORTED (search
+  // runs on the device). Newest first.
+  rpc Search(SearchMessagesRequest) returns (MessageSearchResult) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 5: who reacted to a message (one emoji or all), newest first.
+  rpc GetReactions(GetReactionsRequest) returns (ReactionUserList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Reactions: my messages in a DM / group with reactions of others I haven't seen, oldest
+  // first (≤ 100) — the «jump to reaction» button walks them.
+  rpc GetUnreadReactions(GetUnreadReactionsRequest) returns (UnreadReactions) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Marks reactions on these messages seen (none listed — all in the chat). My sessions get
+  // `unreadReactions`.
+  rpc ReadReactions(ReadReactionsRequest) returns (UnreadReactions) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // My quick reaction (double click / double tap) and my frequent / recent reactions.
+  rpc GetReactionPrefs(Empty) returns (ReactionPrefs) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetDefaultReaction(SetDefaultReactionRequest) returns (ReactionPrefs) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 7: a message sent later (server-side chats; text, reply, poll, silent — no media).
+  // Only its author sees it until then. When it goes out it arrives as a normal new message
+  // with `nonce = "s<scheduled id>"`, so the author's apps drop it from their list.
+  rpc Schedule(ScheduleMessageRequest) returns (ScheduledMessage);
+  rpc GetScheduled(GetScheduledRequest) returns (ScheduledMessageList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc EditScheduled(EditScheduledRequest) returns (ScheduledMessage) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteScheduled(DeleteScheduledRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Sends a scheduled message right away.
+  rpc SendScheduledNow(SendScheduledNowRequest) returns (Message);
+  // Layer 7: «Напомнить» — at `remind_at_ms` the «Cordice» chat posts a reminder with a
+  // link to the message (`content.reminder`). Visible only to the caller.
+  rpc SetReminder(SetReminderRequest) returns (Reminder);
+  rpc GetReminders(GetRemindersRequest) returns (ReminderList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc DeleteReminder(DeleteReminderRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 7: polls. A poll is sent as `content_json = {"poll": {"question", "options":
+  // ["…"], "multiple", "anonymous"}}` (2–10 options). Messages carry the results in
+  // `content.poll.results = {"counts": [n…], "voters": n, "chosen": [i…]}` (`chosen` — the
+  // caller's options; absent in updates sent to everyone). A vote replaces the caller's
+  // previous one; no options = take the vote back. Everyone gets `editMessage`.
+  rpc VotePoll(VotePollRequest) returns (Message) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The author (or a moderator) stops the voting: `content.poll.closed = true`.
+  rpc ClosePoll(ClosePollRequest) returns (Message) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Who chose an option of a non-anonymous poll, newest first.
+  rpc GetPollVoters(GetPollVotersRequest) returns (UserList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 10: «Ко мне» — mentions of me and replies to me across all my chats and servers,
+  // and reactions to my messages, newest first (30 days). `unread`: what came after
+  // `markInboxRead`.
+  rpc GetInbox(GetInboxRequest) returns (Inbox) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc MarkInboxRead(MarkInboxReadRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 8: threads. Opens a thread under a message with a name (a reply opens one too,
+  // named after the message). The root comes back with `thread`; everyone gets it as an
+  // `editMessage` without «изменено», also after each reply (new counts).
+  rpc StartThread(StartThreadRequest) returns (Message) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Rename / archive (the thread's creator, the root's author or a moderator). A reply
+  // in an archived thread brings it back.
+  rpc EditThread(EditThreadRequest) returns (Message) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Threads of a chat (active or archived), most recently active first, as root messages.
+  rpc GetThreads(GetThreadsRequest) returns (MessageList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message StartThreadRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  string title = 3;
+}
+
+message EditThreadRequest {
+  int64 conversation_id = 1;
+  int64 root_id = 2;
+  optional string title = 3;
+  optional bool archived = 4;
+}
+
+message GetThreadsRequest {
+  int64 conversation_id = 1;
+  bool archived = 2;
+}
+
+message ScheduleMessageRequest {
+  int64 conversation_id = 1;
+  optional string body = 2;
+  optional string content_json = 3;
+  optional int64 reply_to_id = 4;
+  bool silent = 5;
+  // From 10 seconds to 366 days ahead.
+  int64 send_at_ms = 6;
+}
+
+message ScheduledMessage {
+  int64 id = 1;
+  int64 conversation_id = 2;
+  optional string body = 3;
+  optional string content_json = 4;
+  optional int64 reply_to_id = 5;
+  bool silent = 6;
+  int64 send_at_ms = 7;
+  int64 created_at_ms = 8;
+}
+
+message GetScheduledRequest {
+  int64 conversation_id = 1;
+}
+
+message ScheduledMessageList {
+  // Soonest first.
+  repeated ScheduledMessage messages = 1;
+}
+
+message EditScheduledRequest {
+  int64 id = 1;
+  optional string body = 2;
+  optional int64 send_at_ms = 3;
+}
+
+message DeleteScheduledRequest {
+  repeated int64 ids = 1;
+}
+
+message SendScheduledNowRequest {
+  int64 id = 1;
+}
+
+message SetReminderRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  // From 10 seconds to 366 days ahead.
+  int64 remind_at_ms = 3;
+  optional string note = 4;
+}
+
+message Reminder {
+  int64 id = 1;
+  int64 conversation_id = 2;
+  int64 message_id = 3;
+  int64 remind_at_ms = 4;
+  optional string note = 5;
+  // First ≤ 100 characters of the message (server-side chats).
+  optional string preview = 6;
+}
+
+message GetRemindersRequest {}
+
+message ReminderList {
+  // Soonest first.
+  repeated Reminder reminders = 1;
+}
+
+message DeleteReminderRequest {
+  int64 id = 1;
+}
+
+message VotePollRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  // Option indexes; one unless the poll is `multiple`; empty = take the vote back.
+  repeated int32 options = 3;
+}
+
+message ClosePollRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+message GetPollVotersRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  int32 option = 3;
+  // 1–100, default 100.
+  optional uint32 limit = 4;
+}
+
+message GetReactionsRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  optional string emoji = 3;
+  // 1–100, default 100.
+  optional uint32 limit = 4;
+}
+
+message ReactionUser {
+  string emoji = 1;
+  User user = 2;
+  int64 date_ms = 3;
+}
+
+message ReactionUserList {
+  repeated ReactionUser reactions = 1;
+}
+
+message GetUnreadReactionsRequest {
+  int64 conversation_id = 1;
+}
+
+message ReadReactionsRequest {
+  int64 conversation_id = 1;
+  repeated int64 message_ids = 2;
+}
+
+message UnreadReactions {
+  // Oldest first.
+  repeated int64 message_ids = 1;
+  // How many are left unseen in the chat.
+  int32 count = 2;
+}
+
+message ReactionPrefs {
+  // The quick reaction (👍 until changed).
+  string default_reaction = 1;
+  // My most used reactions of the last 90 days, then the latest ones (≤ 12 each).
+  repeated string top = 2;
+  repeated string recent = 3;
+}
+
+message SetDefaultReactionRequest {
+  string emoji = 1;
+}
+
+message PinMessageRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  bool unpin = 3;
+}
+
+message GetPinnedRequest {
+  int64 conversation_id = 1;
+}
+
+message ForwardMessagesRequest {
+  int64 from_conversation_id = 1;
+  // 1–100, sent in id order.
+  repeated int64 message_ids = 2;
+  int64 to_conversation_id = 3;
+  // Do not show the «переслано от» header.
+  bool drop_author = 4;
+  // Layer 6: drop the text of messages with a photo / video / file / voice note.
+  bool drop_captions = 5;
+  // Layer 20: only this photo of an album (one message, 0-based).
+  optional int32 album_index = 6;
+}
+
+message MessageList {
+  repeated Message messages = 1;
+}
+
+message SearchMessagesRequest {
+  // Exactly one of conversation_id / server_id — or neither with `everywhere` (layer 10:
+  // all my chats and the channels of my servers that I can read; E2EE chats are skipped).
+  optional int64 conversation_id = 1;
+  optional int64 server_id = 2;
+  // Words to find (web-search syntax: "фраза", -исключить, or). Optional when a filter
+  // is given.
+  optional string query = 3;
+  optional int64 from_user_id = 4;
+  bool has_file = 5;
+  bool has_link = 6;
+  // Mentions the caller (or @everyone), or replies to the caller.
+  bool has_mention = 7;
+  bool pinned = 8;
+  // Sent before / after these instants (Unix ms).
+  optional int64 before_ms = 9;
+  optional int64 after_ms = 10;
+  // Paging: results older than this message id (`next_offset_id` of the previous page).
+  optional int64 offset_id = 11;
+  // 1–50, default 25.
+  optional uint32 limit = 12;
+  // Layer 10.
+  bool everywhere = 13;
+  // Layer 10: only this kind of attachment.
+  SearchMediaKind media_kind = 14;
+}
+
+enum SearchMediaKind {
+  SEARCH_MEDIA_KIND_UNSPECIFIED = 0;
+  // Photos and videos.
+  SEARCH_MEDIA_KIND_PHOTO_VIDEO = 1;
+  SEARCH_MEDIA_KIND_VOICE = 2;
+  // Audio files (not voice notes).
+  SEARCH_MEDIA_KIND_MUSIC = 3;
+  // Other files.
+  SEARCH_MEDIA_KIND_FILE = 4;
+}
+
+message MessageSearchResult {
+  // Newest → oldest.
+  repeated Message messages = 1;
+  optional int64 next_offset_id = 2;
+}
+
+message GetHistoryRequest {
+  int64 conversation_id = 1;
+  // Messages older than this id (newest page when no anchor is given).
+  optional int64 before = 2;
+  // Messages newer than this id.
+  optional int64 after = 3;
+  // Messages around this id (inclusive).
+  optional int64 around = 4;
+  // Opaque cursor from a previous page.
+  optional string cursor = 5;
+  // 1–100, default 50.
+  optional uint32 limit = 6;
+  // Layer 8: the replies of the thread under this message. Without it, connections of
+  // layer ≥ 8 get the chat without thread replies (older ones — everything inline).
+  optional int64 thread_root_id = 7;
+}
+
+message MessagePage {
+  // Oldest → newest.
+  repeated Message messages = 1;
+  optional string older_cursor = 2;
+  optional string newer_cursor = 3;
+}
+
+message SendMessageRequest {
+  int64 conversation_id = 1;
+  optional string body = 2;
+  optional InputMedia media = 3;
+  optional string content_json = 4;
+  optional bytes ciphertext = 5;
+  optional int64 epoch = 6;
+  optional int64 reply_to_id = 7;
+  // Client-generated id echoed back (≤ 64 printable ASCII chars).
+  optional string nonce = 8;
+  // Layer 7: «Без звука» — the recipients' notifications come without sound.
+  bool silent = 9;
+  // Layer 8: a reply in the thread under this message (same conversation, not itself a
+  // reply in a thread; not in E2EE chats). The first reply opens the thread.
+  optional int64 thread_root_id = 10;
+  // Layer 11: a reply to a story of the DM peer (the story must be visible to me).
+  // Server-side DMs only; in E2EE chats the reference travels inside the ciphertext.
+  optional StoryRef story_reply = 11;
+  // Layer 19: more messages this one answers besides `reply_to_id` (≤ 4, same chat, not E2EE).
+  repeated int64 extra_reply_ids = 12;
+  // Layer 20: an album — 2–10 photos and videos in one message (instead of `media`).
+  repeated InputMedia album = 13;
+  // E2EE chats: the sender's message-franking commitment to the text (32 bytes,
+  // docs/security/e2ee-chats.md §6). The server binds it to the message (`franking_tag`).
+  optional bytes franking_commitment = 14;
+}
+
+message EditMessageRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  optional string body = 3;
+  optional string content_json = 4;
+  optional bytes ciphertext = 5;
+  optional int64 epoch = 6;
+  // Layer 20: with `set_album`, the photos and videos of the message from now on, in order (1–10):
+  // the ones it has (by file_id) and new uploads. A photo becomes an album and back.
+  repeated InputMedia album = 7;
+  bool set_album = 8;
+}
+
+enum DeleteScope {
+  DELETE_SCOPE_UNSPECIFIED = 0;
+  // Hide only for me (the default).
+  DELETE_SCOPE_ME = 1;
+  // Delete for everyone (author, or a moderator).
+  DELETE_SCOPE_ALL = 2;
+}
+
+message DeleteMessageRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  DeleteScope scope = 3;
+}
+
+message ReactRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  string emoji = 3;
+  // Remove instead of add.
+  bool remove = 4;
+}
+
+// ---------------------------------------------------------------- layer 10: «Ко мне»
+
+message GetInboxRequest {
+  // Paging: items before this instant (Unix ms).
+  optional int64 before_ms = 1;
+  // 1–100, default 50.
+  optional uint32 limit = 2;
+}
+
+enum InboxItemKind {
+  INBOX_ITEM_KIND_UNSPECIFIED = 0;
+  INBOX_ITEM_KIND_MENTION = 1;
+  INBOX_ITEM_KIND_REPLY = 2;
+  INBOX_ITEM_KIND_REACTION = 3;
+}
+
+message InboxItem {
+  InboxItemKind kind = 1;
+  // Mention / reply: their message. Reaction: my message they reacted to.
+  Message message = 2;
+  // Server channels: the server.
+  optional int64 server_id = 3;
+  // Who: the author (mention, reply) or the latest reactor.
+  int64 from_user_id = 4;
+  // Reactions: the emoji and how many others reacted with it.
+  optional string emoji = 5;
+  int32 others = 6;
+  int64 at_ms = 7;
+  bool unread = 8;
+}
+
+message Inbox {
+  repeated InboxItem items = 1;
+  repeated User users = 2;
+  int32 unread = 3;
+}
+
+message MarkInboxReadRequest {}
+
+// ---------------------------------------------------------------- layer 17: voice as text
+
+message GetImportantIdsRequest {
+  int64 conversation_id = 1;
+  // After this message; 0 — after my read marker (the unread ones).
+  int64 after_id = 2;
+}
+
+message ImportantIds {
+  repeated int64 message_ids = 1;
+}
+
+message VoiceMessageRef {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+enum VoiceTextState {
+  VOICE_TEXT_STATE_UNSPECIFIED = 0;
+  // Being made: ask again in a couple of seconds.
+  VOICE_TEXT_STATE_PENDING = 1;
+  VOICE_TEXT_STATE_READY = 2;
+  // Could not be made; asking again later retries.
+  VOICE_TEXT_STATE_FAILED = 3;
+  // Not offered: the server has no speech service, or the chat is end-to-end encrypted.
+  VOICE_TEXT_STATE_UNAVAILABLE = 4;
+}
+
+message VoiceWord {
+  string text = 1;
+  int32 start_ms = 2;
+  int32 end_ms = 3;
+}
+
+// One line of the transcript, the unit the client lays out, with a timestamp beside it.
+message VoiceSegment {
+  int32 start_ms = 1;
+  int32 end_ms = 2;
+  string text = 3;
+  // Word timings when the speech service gave them; empty otherwise.
+  repeated VoiceWord words = 4;
+}
+
+message VoiceTranscript {
+  VoiceTextState state = 1;
+  // BCP 47 when known.
+  optional string language = 2;
+  repeated VoiceSegment segments = 3;
+}
+
+message VoiceSummaryItem {
+  string text = 1;
+  int32 at_ms = 2;
+}
+
+message VoiceSummary {
+  VoiceTextState state = 1;
+  repeated VoiceSummaryItem takeaways = 2;
+  repeated VoiceSummaryItem questions = 3;
+  repeated VoiceSummaryItem tasks = 4;
+}

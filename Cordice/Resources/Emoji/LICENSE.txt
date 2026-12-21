@@ -1,0 +1,6 @@
+Emoji graphics: Twemoji (https://github.com/jdecked/twemoji), Copyright 2019 Twitter, Inc and other
+contributors; Copyright 2024 jdecked and other contributors.
+Licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Emoji list: Unicode emoji-test.txt; Russian keywords: Unicode CLDR annotations.
+Unicode Terms of Use: https://www.unicode.org/terms_of_use.html

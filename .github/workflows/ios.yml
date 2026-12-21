@@ -1,0 +1,70 @@
+# iOS app: generates the protobuf sources, the Xcode project (XcodeGen), runs the
+# CordiceKit unit tests on a simulator and builds the app for the simulator (unsigned).
+# Device builds are signed locally with your Apple Developer team — see README.md.
+name: iOS
+
+on:
+  # A macOS run takes about 45 minutes: by hand or on a release tag only, not on every push.
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The app targets iOS 26 (Liquid Glass): it needs Xcode 26, which macos-15 does not have by default.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tools (protoc, XcodeGen)
+        run: |
+          brew install protobuf xcodegen
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      # Builds protoc-gen-swift of the version pinned in gen-proto.sh (= the SwiftProtobuf runtime).
+      - uses: actions/cache@v6
+        with:
+          path: .tools
+          key: protoc-gen-swift-${{ runner.os }}-${{ hashFiles('scripts/gen-proto.sh') }}
+
+      - name: Generate protobuf sources
+        run: scripts/gen-proto.sh
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -project Cordice.xcodeproj -scheme Cordice
+
+      - name: Unit tests (CordiceKit)
+        run: |
+          set -o pipefail
+          udid="$(xcrun simctl list devices available -j \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,v in sorted(d.items(), reverse=True) if "iOS" in r for x in v if x["name"].startswith("iPhone")))')"
+          echo "Simulator: $udid"
+          xcodebuild test \
+            -project Cordice.xcodeproj \
+            -scheme Cordice \
+            -destination "id=$udid" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build app (simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Cordice.xcodeproj \
+            -scheme Cordice \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO

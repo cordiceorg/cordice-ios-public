@@ -1,0 +1,455 @@
+// Cordice client API — updates and sync (TL `Update`, `updates.*`).
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+// TL `Update`: one constructor per kind of change. Clients must ignore an update
+// whose `kind` is not set (a constructor added in a newer layer).
+message Update {
+  oneof kind {
+    UpdateNewMessage new_message = 1;
+    UpdateEditMessage edit_message = 2;
+    UpdateDeleteMessage delete_message = 3;
+    UpdateReaction reaction = 4;
+    UpdateMessageReactions message_reactions = 5;
+    UpdateReadHistory read_history = 6;
+    UpdateNewConversation new_conversation = 7;
+    UpdateUserTyping user_typing = 8;
+    UpdateUserStatus user_status = 9;
+    UpdateMlsMessage mls_message = 10;
+    // Layer 2 — server structure (per-server pts, `UpdateFrame.server_id`).
+    UpdateChannel channel = 11;
+    UpdateChannelDelete channel_delete = 12;
+    UpdateCategory category = 13;
+    UpdateCategoryDelete category_delete = 14;
+    UpdateRole role = 15;
+    UpdateRoleDelete role_delete = 16;
+    UpdateServerMember server_member = 17;
+    UpdateServerMemberRemove server_member_remove = 18;
+    UpdateServer server = 19;
+    UpdateInvite invite = 20;
+    UpdateInviteDelete invite_delete = 21;
+    // Layer 2 — account log (account pts).
+    UpdateServerMembership server_membership = 22;
+    UpdateFriendRequest friend_request = 23;
+    UpdateContacts contacts = 24;
+    UpdateBlock block = 25;
+    // Layer 2 — ephemeral (pts = 0).
+    UpdateServerDelete server_delete = 26;
+    // Layer 3 — ephemeral (pts = 0): someone read your messages.
+    UpdateReadOutbox read_outbox = 27;
+    // Layer 3 — sequenced like message changes (account or channel pts).
+    UpdatePinnedMessage pinned_message = 28;
+    // Layer 3 — ephemeral (pts = 0): voice presence.
+    UpdateVoiceState voice_state = 29;
+    // Layer 4 — ephemeral (pts = 0): calls and stages.
+    UpdateCall call = 30;
+    UpdateStage stage = 31;
+    // Layer 5 — ephemeral (pts = 0): a chat's history was cleared up to `max_id`.
+    UpdateHistoryCleared history_cleared = 32;
+    // Layer 10: a new sign-in to my account (sent to my other devices).
+    UpdateNewSession new_session = 33;
+    // Layer 11 — ephemeral (pts = 0): stories.
+    UpdateStory story = 34;
+    UpdateStoryViews story_views = 35;
+    // Layer 12 — ephemeral (pts = 0): a bot changed the keyboard of a chat.
+    UpdateBotKeyboard bot_keyboard = 36;
+    // Layer 18 — ephemeral (pts = 0): a new post matched my important-posts rule.
+    UpdateImportantPost important_post = 37;
+    // Calls E2EE — ephemeral (pts = 0): a wrapped epoch key for me, and «the leader must
+    // re-key» after someone left the call.
+    UpdateCallKeyShare call_key_share = 38;
+    UpdateCallRekey call_rekey = 39;
+    // Layer 22 — ephemeral (pts = 0): a file's previews / qualities are ready.
+    UpdateFileVariants file_variants = 40;
+    // Layer 25 — ephemeral (pts = 0): my settings changed on one of my devices.
+    UpdateSettingsChanged settings_changed = 41;
+    // Reactions — ephemeral (pts = 0): how many of my messages in a chat have reactions I
+    // haven't seen (Membership.unread_reactions_count), after a reaction or a read.
+    UpdateUnreadReactions unread_reactions = 42;
+  }
+}
+
+// Reactions (docs/design/reactions.md §1.8): the new count of my messages in a DM / group with
+// unseen reactions of others; `message_id` — the message that changed (absent after a read of all).
+message UpdateUnreadReactions {
+  int64 conversation_id = 1;
+  int32 count = 2;
+  optional int64 message_id = 3;
+}
+
+// Calls E2EE (docs/security/calls-e2ee.md): the key of `epoch`, wrapped for my
+// `recipient_pubkey` by `from_user_id` (who must be the key leader I see).
+message UpdateCallKeyShare {
+  int64 conversation_id = 1;
+  uint32 epoch = 2;
+  int64 from_user_id = 3;
+  bytes sender_pubkey = 4;
+  bytes recipient_pubkey = 5;
+  bytes blob = 6;
+}
+
+// Calls E2EE: `user_id` is no longer in the call (left, kicked, banned, lost CONNECT).
+// The key leader starts a fresh random epoch; the others wait for its shares.
+message UpdateCallRekey {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  string reason = 3;
+}
+
+// Layer 22, ephemeral (pts = 0): the server finished copies of a file (a video's preview frame,
+// faststart, lighter qualities). Sent to members of the file's chat who are online; replace the
+// fields in every message carrying `file_id`. Others get them when they load the message.
+message UpdateFileVariants {
+  int64 file_id = 1;
+  repeated PhotoSize thumbs = 2;
+  repeated VideoQuality qualities = 3;
+  bool streamable = 4;
+  // The file's size after faststart (it can grow by a few bytes); 0 = unchanged.
+  int64 size = 5;
+  // A photo's sizes (an old photo sized when it was seen again).
+  repeated PhotoSize sizes = 6;
+}
+
+// In getDifference results the message may be `MessageEmpty` if it was deleted or
+// hidden since.
+message UpdateNewMessage {
+  Message message = 1;
+}
+
+message UpdateEditMessage {
+  Message message = 1;
+}
+
+message UpdateDeleteMessage {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  optional int64 deleted_by = 3;
+}
+
+// Live push: one user added/removed one reaction.
+message UpdateReaction {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  int64 user_id = 3;
+  string emoji = 4;
+  bool added = 5;
+}
+
+// From getDifference: the current reaction summary of a message (replaces the
+// client's copy).
+message UpdateMessageReactions {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  repeated Reaction reactions = 3;
+}
+
+// The caller's read marker moved (sync between own devices).
+message UpdateReadHistory {
+  int64 conversation_id = 1;
+  int64 max_id = 2;
+  // Layer 3: counters after the move (see Membership.unread_count).
+  optional int32 unread_count = 3;
+  optional int32 mention_count = 4;
+  // Layer 18: see Membership.important_count.
+  optional int32 important_count = 5;
+}
+
+// Layer 18: a post of a (muted) chat matched my important-posts rule: one more for its bell.
+message UpdateImportantPost {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+// Layer 3: `user_id` read your messages up to `max_id` («прочитано»). DMs and groups
+// ≤ 100 members, only when both sides show read receipts. Ephemeral: the current value
+// is `Membership.read_outbox_max_id`.
+message UpdateReadOutbox {
+  int64 conversation_id = 1;
+  int64 max_id = 2;
+  int64 user_id = 3;
+}
+
+// Layer 3: a message was pinned / unpinned.
+message UpdatePinnedMessage {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+  bool pinned = 3;
+  optional int64 pinned_by = 4;
+}
+
+// Layer 3: someone joined / changed state in / left a voice channel or call. Server
+// channels: delivered to members who can VIEW the channel; calls: to the members.
+message UpdateVoiceState {
+  VoiceState state = 1;
+  bool left = 2;
+}
+
+// Layer 4: a call in one of my chats started ringing / was answered / declined by
+// someone / ended. Delivered to the members of the conversation.
+message UpdateCall {
+  Call call = 1;
+}
+
+// Layer 10: someone signed in to my account on another device («Новый вход — это ты?»).
+message UpdateNewSession {
+  int64 session_id = 1;
+  string device_name = 2;
+  Platform platform = 3;
+  optional string ip = 4;
+  optional string city = 5;
+  int64 at_ms = 6;
+  // Layer 24: ask «Это вы?» (account.confirmSession).
+  bool unconfirmed = 7;
+}
+
+// Layer 5: the history of a chat was cleared up to `max_id` — by me on another device
+// (`for_everyone` false), or deleted in a DM for both (`for_everyone` true).
+message UpdateHistoryCleared {
+  int64 conversation_id = 1;
+  int64 max_id = 2;
+  bool for_everyone = 3;
+}
+
+// Layer 11: someone I may see posted a story (`story` set), or deleted one (`deleted`).
+// Also sent to the owner's other devices. Expiry is not pushed: drop stories at
+// `expires_at_ms`.
+message UpdateStory {
+  int64 owner_id = 1;
+  int64 story_id = 2;
+  optional Story story = 3;
+  bool deleted = 4;
+}
+
+// Layer 11, owner only: the view / reaction counters of my story changed.
+message UpdateStoryViews {
+  int64 story_id = 1;
+  int32 view_count = 2;
+  int32 reaction_count = 3;
+}
+
+// Layer 4: a stage went live, changed its topic or ended (`ended`; `stage` still names
+// the channel). Delivered to members who can VIEW the channel.
+message UpdateStage {
+  StageInstance stage = 1;
+  bool ended = 2;
+}
+
+// The caller was added to a conversation. `conversation` may be absent: then call
+// conversations.getConversation.
+message UpdateNewConversation {
+  int64 conversation_id = 1;
+  optional Conversation conversation = 2;
+}
+
+// Ephemeral (pts = 0).
+message UpdateUserTyping {
+  int64 conversation_id = 1;
+  int64 user_id = 2;
+  int32 expires_in_ms = 3;
+  // Layer 6: «печатает», «записывает голосовое», «отправляет файл»; CANCEL clears it.
+  TypingAction action = 4;
+}
+
+// Ephemeral (pts = 0). Only sent to people allowed by the user's privacy settings.
+message UpdateUserStatus {
+  int64 user_id = 1;
+  PresenceStatus status = 2;
+  // Layer 2.
+  optional CustomStatus custom_status = 3;
+}
+
+// ---------------------------------------------------------------- layer 2: servers
+//
+// Structure updates carry the server's own pts (`UpdateFrame.server_id`); gaps are
+// closed with servers.getDifference. Channel updates only reach members who can see
+// the channel. `Channel.permissions` is 0 in updates (it is per viewer): compute it from
+// roles + overwrites, or re-read channels.getChannels — always after UpdateRole,
+// UpdateServerMember about yourself, or an UpdateChannel whose overwrites changed.
+
+// A channel was created or changed (including its permission overwrites).
+message UpdateChannel {
+  int64 server_id = 1;
+  Channel channel = 2;
+}
+
+// The channel was deleted — or, with `hidden`, the caller can no longer see it (pts 0).
+message UpdateChannelDelete {
+  int64 server_id = 1;
+  int64 channel_id = 2;
+  bool hidden = 3;
+}
+
+message UpdateCategory {
+  int64 server_id = 1;
+  Category category = 2;
+}
+
+message UpdateCategoryDelete {
+  int64 server_id = 1;
+  int64 category_id = 2;
+}
+
+message UpdateRole {
+  int64 server_id = 1;
+  Role role = 2;
+}
+
+message UpdateRoleDelete {
+  int64 server_id = 1;
+  int64 role_id = 2;
+}
+
+// A member joined or changed (roles, nickname, timeout).
+message UpdateServerMember {
+  int64 server_id = 1;
+  ServerMember member = 2;
+}
+
+message UpdateServerMemberRemove {
+  int64 server_id = 1;
+  int64 user_id = 2;
+  // leave | kick | ban
+  string reason = 3;
+}
+
+// Server profile (name, description, colour, owner…).
+message UpdateServer {
+  Server server = 1;
+}
+
+// Only members with MANAGE_SERVER receive invite updates.
+message UpdateInvite {
+  int64 server_id = 1;
+  Invite invite = 2;
+}
+
+message UpdateInviteDelete {
+  int64 server_id = 1;
+  string code = 2;
+}
+
+// Account log: the caller joined / left / was removed from a server.
+message UpdateServerMembership {
+  int64 server_id = 1;
+  bool joined = 2;
+  // created | invite | leave | kick | ban
+  string reason = 3;
+}
+
+// The server was deleted (ephemeral).
+message UpdateServerDelete {
+  int64 server_id = 1;
+}
+
+// ---------------------------------------------------------------- layer 2: contacts
+
+// A friend request was received / accepted / declined / cancelled.
+message UpdateFriendRequest {
+  FriendRequest request = 1;
+}
+
+// The contact list changed (another device, an import, a friendship).
+message UpdateContacts {
+  repeated int64 user_ids = 1;
+  bool removed = 2;
+  optional bool favorite = 3;
+}
+
+// The block list changed on another device.
+message UpdateBlock {
+  int64 user_id = 1;
+  bool blocked = 2;
+}
+
+// New MLS handshake messages for this device: fetch them with keys.fetchMls.
+// Ephemeral (pts = 0); the MLS queue itself is durable.
+message UpdateMlsMessage {
+  optional int64 conversation_id = 1;
+  MlsKind kind = 2;
+}
+
+// An update with the pts it was sequenced at (getDifference results).
+message PtsUpdate {
+  int64 pts = 1;
+  int64 date_ms = 2;
+  Update update = 3;
+}
+
+// ---------------------------------------------------------------- updates.*
+
+service UpdatesService {
+  // Current account pts (call once after login, store it, then follow pushes).
+  rpc GetState(GetStateRequest) returns (UpdatesState) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Everything after `pts` (TL `updates.getDifference`).
+  rpc GetDifference(GetDifferenceRequest) returns (Difference) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetStateRequest {}
+
+message UpdatesState {
+  int64 pts = 1;
+  int64 date_ms = 2;
+}
+
+message GetDifferenceRequest {
+  // Last pts the client has applied.
+  int64 pts = 1;
+  // 1–1000, default 100.
+  optional uint32 limit = 2;
+}
+
+// TL `updates.Difference`.
+message Difference {
+  oneof kind {
+    DifferenceEmpty empty = 1;
+    DifferenceSlice slice = 2;
+    DifferenceComplete complete = 3;
+    DifferenceTooLong too_long = 4;
+  }
+}
+
+// Nothing new; `pts` is current.
+message DifferenceEmpty {
+  int64 pts = 1;
+}
+
+// A part of the difference: apply, store `pts`, call getDifference again.
+message DifferenceSlice {
+  repeated PtsUpdate updates = 1;
+  int64 pts = 2;
+}
+
+// The rest of the difference; `pts` is current.
+message DifferenceComplete {
+  repeated PtsUpdate updates = 1;
+  int64 pts = 2;
+}
+
+// The gap is older than the retained log: drop local state for the affected scope,
+// reload (conversation list / latest history) and continue from `pts`.
+message DifferenceTooLong {
+  int64 pts = 1;
+}
+
+// Layer 12: the chat's bot keyboard changed (`keyboard` unset: removed).
+message UpdateBotKeyboard {
+  int64 conversation_id = 1;
+  int64 bot_id = 2;
+  optional BotKeyboard keyboard = 3;
+}
+
+// Layer 25, ephemeral (pts = 0): one of my settings changed (on this or another of my devices, or
+// by the server). Re-read that part: `privacy` (account.getPrivacy), `notify`
+// (account.getNotifySettings / getNotifyOverrides), `folders` (folders.get), `dialogs` (pins and
+// archive: dialogs.getPinned / conversations.getConversations), `sessions` (account.getSessions),
+// `profile` (account.getMe: birthday, language), `account` (account.getAccountTtl).
+message UpdateSettingsChanged {
+  string kind = 1;
+}

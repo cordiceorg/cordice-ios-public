@@ -1,0 +1,1394 @@
+// Cordice client API — shared types (TL "types with constructors").
+//
+// Conventions (see server/docs/rpc.md):
+//   * a polymorphic TL type is a message with a single `oneof kind`, each case is a
+//     constructor message (`Message { oneof kind { MessageEmpty, MessageRegular, ... } }`);
+//   * TL flags (`flags.N?type`) are proto3 `optional` fields (explicit presence);
+//   * ids are Snowflakes (`int64`), timestamps are Unix milliseconds (`*_ms`),
+//     permission bitsets are `uint64`, binary data is `bytes` (never base64);
+//   * field numbers are never reused: removed fields go to `reserved`.
+syntax = "proto3";
+
+package cordice.v1;
+
+// ---------------------------------------------------------------- generic
+
+// TL `Bool`/`true` result of methods that return nothing.
+message Empty {}
+
+// ---------------------------------------------------------------- enums
+
+enum Platform {
+  PLATFORM_UNSPECIFIED = 0;
+  PLATFORM_WEB = 1;
+  PLATFORM_ANDROID = 2;
+  PLATFORM_IOS = 3;
+  PLATFORM_DESKTOP = 4;
+}
+
+enum ContactKind {
+  CONTACT_KIND_UNSPECIFIED = 0;
+  CONTACT_KIND_PHONE = 1;
+  CONTACT_KIND_EMAIL = 2;
+}
+
+enum PresenceStatus {
+  PRESENCE_STATUS_UNSPECIFIED = 0;
+  PRESENCE_STATUS_ONLINE = 1;
+  PRESENCE_STATUS_IDLE = 2;
+  PRESENCE_STATUS_DND = 3;
+  PRESENCE_STATUS_OFFLINE = 4;
+  // Layer 2: connected but shown as offline to others (only the user's own devices
+  // see this value).
+  PRESENCE_STATUS_INVISIBLE = 5;
+}
+
+enum ConversationKind {
+  CONVERSATION_KIND_UNSPECIFIED = 0;
+  CONVERSATION_KIND_DM = 1;
+  CONVERSATION_KIND_GROUP = 2;
+  CONVERSATION_KIND_SECRET = 3;
+  CONVERSATION_KIND_SERVER_CHANNEL = 4;
+  CONVERSATION_KIND_BROADCAST = 5;
+}
+
+enum MemberRole {
+  MEMBER_ROLE_UNSPECIFIED = 0;
+  MEMBER_ROLE_OWNER = 1;
+  MEMBER_ROLE_ADMIN = 2;
+  MEMBER_ROLE_MEMBER = 3;
+}
+
+enum MuteLevel {
+  MUTE_LEVEL_UNSPECIFIED = 0;
+  MUTE_LEVEL_NONE = 1;
+  MUTE_LEVEL_MENTIONS = 2;
+  MUTE_LEVEL_ALL = 3;
+}
+
+enum ChannelType {
+  CHANNEL_TYPE_UNSPECIFIED = 0;
+  CHANNEL_TYPE_TEXT = 1;
+  CHANNEL_TYPE_VOICE = 2;
+  CHANNEL_TYPE_STAGE = 3;
+  CHANNEL_TYPE_FORUM = 4;
+  CHANNEL_TYPE_ANNOUNCE = 5;
+}
+
+enum ServerTemplate {
+  SERVER_TEMPLATE_UNSPECIFIED = 0;
+  SERVER_TEMPLATE_TEAM = 1;
+  SERVER_TEMPLATE_COMMUNITY = 2;
+  SERVER_TEMPLATE_STUDY = 3;
+  SERVER_TEMPLATE_FRIENDS = 4;
+  SERVER_TEMPLATE_BLANK = 5;
+}
+
+enum OverwriteTarget {
+  OVERWRITE_TARGET_UNSPECIFIED = 0;
+  OVERWRITE_TARGET_ROLE = 1;
+  OVERWRITE_TARGET_MEMBER = 2;
+}
+
+enum MlsKind {
+  MLS_KIND_UNSPECIFIED = 0;
+  MLS_KIND_WELCOME = 1;
+  MLS_KIND_COMMIT = 2;
+  MLS_KIND_PROPOSAL = 3;
+}
+
+// ---------------------------------------------------------------- users
+
+message User {
+  int64 id = 1;
+  // Without the leading `@`.
+  string username = 2;
+  string display_name = 3;
+  optional string bio = 4;
+  optional string status_text = 5;
+  // Avatar palette index 1–8.
+  int32 avatar_color = 6;
+  int64 created_at_ms = 7;
+  // The «Cordice» service account (login codes, security notices): read-only chat, «служебный» badge.
+  bool system = 8;
+  // A bot account (Bot API): «бот» badge, folder «Боты».
+  bool bot = 9;
+  // Profile photo (square) and cover (3:1): public images on the user-content site.
+  optional string avatar_url = 10;
+  optional string cover_url = 11;
+  // Layer 15: the art drawn behind the person's row (member lists, chats, profile).
+  optional string nameplate_url = 12;
+  // Layer 15: the server tag the person wears next to the name (chips like «AURA»).
+  optional ServerTag tag = 13;
+  // Layer 21 (profile reads): Cordice restricted this profile (see Restriction).
+  optional Restriction restriction = 14;
+  // Deprecated, always false: the Cordice+ ◆ badge (paid tiers removed 13.11.2026, docs/backlog.md).
+  // Kept so the field number is never reused.
+  bool premium = 15;
+  // The status emoji to show next to the name (like Telegram's emoji status); free for everyone.
+  optional string emoji_status = 16;
+  // Extra @names shown in the profile, in the owner's order («также @a, @b»), without `@`. The
+  // primary stays in `username`. Extra names are only bought in the Name Market; hidden ones are
+  // not listed (docs/design/multi-usernames.md).
+  repeated string usernames = 17;
+  // Layer 25: the phone number (E.164), only in profile reads (users.getUser / getByUsername,
+  // contacts.getContacts) and only when the owner's «Номер телефона» rule (show_phone) lets the
+  // caller see it.
+  optional string phone = 18;
+  // Layer 25: the birthday, only when the owner's «День рождения» rule lets the caller see it
+  // (profile reads, like `phone`). `year` is left out when the owner hides it.
+  optional Birthday birthday = 19;
+}
+
+// Layer 25: a birthday. `year` is optional for display; the server needs it to know the age
+// («18+» spaces, content.confirmAdult).
+message Birthday {
+  // 1–31.
+  int32 day = 1;
+  // 1–12.
+  int32 month = 2;
+  optional int32 year = 3;
+}
+
+// Layer 21: what Cordice restricted (like Telegram's restrictionReason), already filtered for the
+// caller's platform by the server. Any reason except `sensitive` means the thing is withheld: the
+// server sends `text` instead of its content, show it in place. `sensitive` means it is served but
+// marked: blur its media with `text` on top until tapped (Google Play: shown by a deliberate tap).
+message Restriction {
+  // porn | terms | illegal | copyright | geo | sensitive
+  string reason = 1;
+  // What to show (Russian).
+  string text = 2;
+  // `sensitive` only: nudity | violence.
+  optional string label = 3;
+}
+
+// Layer 15: a server's tag as worn by a member.
+message ServerTag {
+  int64 server_id = 1;
+  // 2–4 characters (letters, digits).
+  string tag = 2;
+  // One emoji shown before it.
+  string badge = 3;
+}
+
+// Layer 15: a nameplate from the catalog (account.getNameplates).
+message Nameplate {
+  int64 id = 1;
+  string title = 2;
+  string url = 3;
+}
+
+message Identity {
+  ContactKind kind = 1;
+  string value = 2;
+  int64 verified_at_ms = 3;
+}
+
+message Session {
+  int64 id = 1;
+  int64 device_id = 2;
+  string device_name = 3;
+  Platform platform = 4;
+  int64 created_at_ms = 5;
+  int64 last_seen_at_ms = 6;
+  optional string ip = 7;
+  optional string ip_city = 8;
+  optional string user_agent = 9;
+  bool current = 10;
+  // Layer 24: a new sign-in waiting for «Это вы?» (account.confirmSession; confirms itself in 7 days).
+  bool unconfirmed = 11;
+}
+
+// ---------------------------------------------------------------- peers
+
+// Who a conversation is with (TL `Peer`).
+message Peer {
+  oneof kind {
+    PeerUser user = 1;
+    PeerConversation conversation = 2;
+    PeerChannel channel = 3;
+  }
+}
+
+// A DM: the other participant.
+message PeerUser {
+  int64 user_id = 1;
+}
+
+// A group, secret chat or broadcast channel.
+message PeerConversation {
+  int64 conversation_id = 1;
+}
+
+// A channel of a server (has its own `pts`, see channels.getDifference).
+message PeerChannel {
+  int64 server_id = 1;
+  int64 channel_id = 2;
+}
+
+// ---------------------------------------------------------------- conversations
+
+message Membership {
+  MemberRole role = 1;
+  MuteLevel mute_level = 2;
+  optional int64 muted_until_ms = 3;
+  int64 last_read_message_id = 4;
+  // Layer 3: messages after the read marker not written by the caller (capped at 1000:
+  // show «999+»), and those of them that mention the caller (or @everyone, or reply to
+  // them). E2EE conversations: mention_count is always 0 (the server cannot see it).
+  optional int32 unread_count = 5;
+  optional int32 mention_count = 6;
+  // Layer 3: «прочитано собеседником» — the highest message id read by the other
+  // participant(s) (DMs and groups ≤ 100 members). Absent when either side hides read
+  // receipts (privacy «Отметки о прочтении» is reciprocal).
+  optional int64 read_outbox_max_id = 7;
+  // Layer 18: of the unread, those that matched my important-posts rule (when I have one).
+  optional int32 important_count = 8;
+  // Layer 25: pinned in my chat list (0 = first); absent = not pinned (dialogs.setPinned).
+  optional int32 pinned_position = 9;
+  // Layer 25: in my archive (dialogs.setArchived).
+  bool archived = 10;
+  // Reactions: my messages here with reactions of others I haven't seen yet (DMs and groups;
+  // messages.getUnreadReactions, messages.readReactions).
+  optional int32 unread_reactions_count = 11;
+  // 0169: a message request — someone not in my contacts opened this DM. It waits in «Запросы на
+  // переписку» until I accept it (dialogs.acceptRequest) or answer; until then the sender sees neither
+  // my read receipts nor my typing.
+  bool request = 12;
+}
+
+message ConversationMember {
+  User user = 1;
+  MemberRole role = 2;
+  int64 joined_at_ms = 3;
+  // Layer 11, groups: an admin's rights (GroupAdminRight bits) and title.
+  optional uint64 admin_rights = 4;
+  optional string admin_title = 5;
+  // Layer 11: a restricted member may do only these (GroupRight bits) until then (absent —
+  // for good).
+  optional uint64 restricted_rights = 6;
+  optional int64 restricted_until_ms = 7;
+}
+
+// Layer 11: what a group member may do (bits of GroupSettings.member_rights).
+enum GroupRight {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  // No right: zero means none, not unknown.
+  GROUP_RIGHT_NONE = 0;
+  GROUP_RIGHT_SEND_TEXT = 1;
+  GROUP_RIGHT_SEND_MEDIA = 2;
+  GROUP_RIGHT_SEND_FILES = 4;
+  GROUP_RIGHT_SEND_VOICE = 8;
+  GROUP_RIGHT_SEND_STICKERS = 16;
+  GROUP_RIGHT_SEND_POLLS = 32;
+  GROUP_RIGHT_EMBED_LINKS = 64;
+  GROUP_RIGHT_ADD_MEMBERS = 128;
+  GROUP_RIGHT_PIN = 256;
+  GROUP_RIGHT_CHANGE_INFO = 512;
+  GROUP_RIGHT_REACT = 1024;
+}
+
+// Layer 11: what a group admin may do on top of a member.
+enum GroupAdminRight {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  // No right: zero means none, not unknown.
+  GROUP_ADMIN_RIGHT_NONE = 0;
+  GROUP_ADMIN_RIGHT_CHANGE_INFO = 1;
+  GROUP_ADMIN_RIGHT_DELETE_MESSAGES = 2;
+  // Remove and restrict members.
+  GROUP_ADMIN_RIGHT_BAN = 4;
+  // Invite links and join requests.
+  GROUP_ADMIN_RIGHT_INVITE = 8;
+  GROUP_ADMIN_RIGHT_PIN = 16;
+  GROUP_ADMIN_RIGHT_ADD_ADMINS = 32;
+  GROUP_ADMIN_RIGHT_MANAGE_CALLS = 64;
+}
+
+// Layer 11 (single-conversation reads of groups).
+message GroupSettings {
+  uint64 member_rights = 1;
+  int32 slowmode_seconds = 2;
+  // What I may do (all bits for admins and the owner), my admin rights.
+  uint64 my_rights = 3;
+  uint64 my_admin_rights = 4;
+  // New members see what was written before they came.
+  bool history_for_new = 5;
+}
+
+message Conversation {
+  int64 id = 1;
+  ConversationKind kind = 2;
+  // True: the server only stores MLS ciphertext for this conversation.
+  bool e2ee = 3;
+  optional string title = 4;
+  optional string about = 5;
+  int32 avatar_color = 6;
+  optional int64 server_id = 7;
+  optional int64 owner_id = 8;
+  int32 member_count = 9;
+  optional int64 last_message_id = 10;
+  int64 created_at_ms = 11;
+  Peer peer = 12;
+  // For DMs: the other participant.
+  optional User peer_user = 13;
+  optional Membership membership = 14;
+  // Present on single-conversation reads (groups ≤ 200 members).
+  repeated ConversationMember members = 15;
+  // Layer 5: the group photo on the user-content site.
+  optional string avatar_url = 16;
+  // Layer 6: forwarding and saving are off in this chat (the server refuses a forward from
+  // it; clients hide copy / save / forward).
+  bool no_forwards = 17;
+  // Layer 11: groups.
+  optional GroupSettings group = 18;
+  // Layer 11: broadcast channels.
+  optional BroadcastSettings broadcast = 19;
+  // Layer 11: messages delete themselves after this many seconds (0 — never).
+  int32 message_ttl_seconds = 20;
+  // Layer 21: a group, a broadcast or a server channel marked «18+».
+  bool age_restricted = 21;
+  // Layer 21 (single-conversation reads): Cordice restricted this chat.
+  optional Restriction restriction = 22;
+  // Which reactions members may put (absent = all). Groups: admins with CHANGE_INFO; broadcasts:
+  // owner and admins; server channels: MANAGE_CHANNELS (conversations.setChatReactions).
+  optional ChatReactions reactions = 23;
+}
+
+// Layer 11 (single-conversation reads of broadcast channels).
+message BroadcastSettings {
+  // Public address (cordice.org/<username>); absent — a private channel.
+  optional string username = 1;
+  // Posts show who wrote them.
+  bool sign_messages = 2;
+  // Subscribers reply in the thread under a post.
+  bool comments = 3;
+  // Shown extra addresses of the channel in order (bought in the Name Market).
+  repeated string usernames = 4;
+}
+
+message ReadState {
+  int64 conversation_id = 1;
+  int64 max_id = 2;
+}
+
+// ---------------------------------------------------------------- files & media
+
+// A photo stored as a file. `file_reference` is short-lived and bound to the viewer:
+// refetch the message on FILE_REFERENCE_EXPIRED.
+message Photo {
+  int64 file_id = 1;
+  bytes file_reference = 2;
+  string content_type = 3;
+  int64 size = 4;
+  int32 width = 5;
+  int32 height = 6;
+  // Tiny blurred preview (≤ 1 KiB, client-generated), shown before the download.
+  optional bytes stripped_thumb = 7;
+  // Layer 22: smaller copies made by the server at upload (TL PhotoSize), largest first; only
+  // sizes smaller than the original exist, so a compressed photo is its own top size. Download
+  // one with GetFileRequest.variant = type.
+  repeated PhotoSize sizes = 20;
+}
+
+// Layer 22: a picture the server made from a photo, a video frame or the sender's thumb (TL PhotoSize).
+message PhotoSize {
+  // "m" 320, "x" 800, "y" 1280, "w" 2560 px by the longest side.
+  string type = 1;
+  int32 width = 2;
+  int32 height = 3;
+  int64 size = 4;
+  // Progressive JPEG ("y", TL photoSizeProgressive): byte counts after which a prefix of the
+  // file, closed with FF D9, is a whole picture; increasing, the last one is `size`.
+  repeated int32 progressive_sizes = 5;
+}
+
+// Layer 22: the same video re-encoded for slower connections (TL alt_documents); only popular
+// videos of large channels have them. Download with GetFileRequest.variant = type.
+message VideoQuality {
+  // "q480", "q720".
+  string type = 1;
+  int32 width = 2;
+  int32 height = 3;
+  int64 size = 4;
+  int32 bitrate_kbps = 5;
+  // RFC 6381, e.g. "avc1.64001f,mp4a.40.2".
+  string codec = 6;
+}
+
+// Any other file: video, audio, voice note, generic document.
+message Document {
+  int64 file_id = 1;
+  bytes file_reference = 2;
+  string content_type = 3;
+  int64 size = 4;
+  optional string filename = 5;
+  optional int32 width = 6;
+  optional int32 height = 7;
+  optional int32 duration_ms = 8;
+  optional bytes stripped_thumb = 9;
+  // Layer 5: a voice message (recorded, not a music file) and its loudness outline
+  // (≤ 100 values 0–255, one per slice of the recording).
+  bool voice = 10;
+  optional bytes waveform = 11;
+  // Layer 13: a video message («кружок»): recorded in the app, square, ≤ 60 s, drawn round.
+  bool round = 12;
+  // Layer 22: preview of a video / document ("m", ≤ 320 px JPEG), from the sender's
+  // InputMedia.thumb or a frame the server took (TL thumbs). Download with variant "m".
+  repeated PhotoSize thumbs = 20;
+  // Layer 22: lighter copies of a popular video in a large channel, smallest first.
+  repeated VideoQuality qualities = 21;
+  // Layer 22: the moov is at the start, the video plays while it downloads (checked by the
+  // server, TL supports_streaming).
+  bool streamable = 22;
+}
+
+message MessageMedia {
+  oneof kind {
+    MessageMediaPhoto photo = 1;
+    MessageMediaDocument document = 2;
+    // Layer 14 (stickers.proto). Older layers see the message's fallback text.
+    MessageMediaSticker sticker = 3;
+    MessageMediaGif gif = 4;
+  }
+  // Layer 21: the sender hid it under a spoiler: blurred until tapped.
+  bool spoiler = 10;
+}
+
+message MessageMediaSticker {
+  Sticker sticker = 1;
+}
+
+message MessageMediaGif {
+  Gif gif = 1;
+}
+
+// ---------------------------------------------------------------- layer 14: stickers, GIFs
+
+enum StickerSetKind {
+  STICKER_SET_KIND_UNSPECIFIED = 0;
+  STICKER_SET_KIND_STICKERS = 1;
+  // Custom emoji: small pictures inside text.
+  STICKER_SET_KIND_EMOJI = 2;
+}
+
+enum StickerFormat {
+  STICKER_FORMAT_UNSPECIFIED = 0;
+  // WebP / PNG picture.
+  STICKER_FORMAT_STATIC = 1;
+  // WebM video (VP9 with alpha), loops silently.
+  STICKER_FORMAT_VIDEO = 2;
+  // GIF animation.
+  STICKER_FORMAT_ANIMATED = 3;
+  // Lottie (TGS: gzipped JSON, 512×512, ≤ 3 s), loops; clients without a player show the emoji.
+  STICKER_FORMAT_LOTTIE = 4;
+}
+
+message Sticker {
+  int64 id = 1;
+  int64 set_id = 2;
+  // The emoji it stands for (search, fallback text, «😀 Стикер» in previews).
+  string emoji = 3;
+  // The picture on the user-content site (public, cached forever).
+  string url = 4;
+  StickerFormat format = 5;
+  int32 width = 6;
+  int32 height = 7;
+}
+
+message StickerSet {
+  int64 id = 1;
+  string short_name = 2;
+  string title = 3;
+  StickerSetKind kind = 4;
+  // Its icon (a sticker's picture); absent while empty.
+  optional string thumb_url = 5;
+  int32 count = 6;
+  // In my picker.
+  bool installed = 7;
+  // Made by Cordice (featured).
+  bool official = 8;
+  optional int64 owner_id = 9;
+  // Filled by getMySets / getSet; empty in search results.
+  repeated Sticker stickers = 10;
+  // `https://crdc.xyz/addstickers/<short_name>`.
+  string url = 11;
+  // I made it (I may add / remove pictures, rename, delete).
+  bool mine = 12;
+}
+
+message Gif {
+  // Our id — send it as InputMedia.gif_id, save it with gifs.save.
+  string id = 1;
+  // The clip: MP4, no sound, loops.
+  string url = 2;
+  // A still / small preview for the grid.
+  string preview_url = 3;
+  int32 width = 4;
+  int32 height = 5;
+  optional string title = 6;
+  // Гифотека's id: it came from the catalog (or I published it there) — the menu offers
+  // «Пожаловаться» (gifs.report) and a link to its page.
+  optional string catalog_id = 7;
+  // In gifs.getSaved: I uploaded it myself (only then gifs.publish works).
+  bool mine = 8;
+}
+
+// A pack of GIFs (gifs.getPack / gifs.getMyPacks), like a sticker set.
+message GifPack {
+  int64 id = 1;
+  string short_name = 2;
+  string title = 3;
+  // Its icon (a still of the chosen GIF, else of the first one); absent while empty.
+  optional string thumb_url = 4;
+  int32 count = 5;
+  // In my GIF panel.
+  bool installed = 6;
+  optional int64 owner_id = 7;
+  // I made it (I may add / remove GIFs, rename, delete).
+  bool mine = 8;
+  repeated Gif gifs = 9;
+  // `https://crdc.xyz/addgifs/<short_name>`.
+  string url = 10;
+  // The GIF chosen as the icon (absent: the first one).
+  optional string thumb_gif_id = 11;
+}
+
+message MessageMediaPhoto {
+  Photo photo = 1;
+}
+
+message MessageMediaDocument {
+  Document document = 1;
+}
+
+// Media attached when sending: a completed upload (see upload.completeUpload).
+message InputMedia {
+  int64 file_id = 1;
+  optional int32 width = 2;
+  optional int32 height = 3;
+  optional int32 duration_ms = 4;
+  // Layer 5: a voice message (audio only) and its loudness outline (≤ 100 bytes).
+  bool voice = 5;
+  optional bytes waveform = 6;
+  // Layer 13: a video message («кружок»): video/*, ≤ 60 s.
+  bool round = 7;
+  // Layer 14: a sticker (file_id is then 0).
+  optional int64 sticker_id = 8;
+  // Layer 14: a GIF from gifs.getSaved / a message / an upload (file_id is then 0).
+  optional string gif_id = 9;
+  // Layer 21: hide it under a spoiler (blurred for everyone until tapped).
+  bool spoiler = 10;
+  // Layer 22: the sender's preview of a video or document (TL thumb): JPEG ≤ 320 px, ≤ 64 KiB.
+  // The server re-encodes it; without one it takes a video frame itself.
+  optional bytes thumb = 20;
+  // Layer 22: the sender wrote the moov first (TL supports_streaming). The server checks, and
+  // moves the moov itself when it is not (media only, never a file sent as a file).
+  bool supports_streaming = 21;
+}
+
+// ---------------------------------------------------------------- messages
+
+message Reaction {
+  // A Unicode emoji, or `:name:` of the server's own emoji (server channels only).
+  string emoji = 1;
+  int64 count = 2;
+  // The viewer reacted with this emoji.
+  bool me = 3;
+  // Up to 3 people who reacted with it, the latest first — DMs and groups ≤ 100 members only
+  // (clients show their faces instead of the number while count ≤ 3, like Telegram).
+  repeated int64 recent_user_ids = 4;
+}
+
+// Which reactions a chat allows (TL chatReactionsAll / Some / None).
+enum ChatReactionsMode {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  // Zero means «all», the default of every chat.
+  CHAT_REACTIONS_MODE_ALL = 0;
+  CHAT_REACTIONS_MODE_SOME = 1;
+  CHAT_REACTIONS_MODE_NONE = 2;
+}
+
+message ChatReactions {
+  ChatReactionsMode mode = 1;
+  // SOME: the allowed emoji in their order (1–50).
+  repeated string emoji = 2;
+}
+
+// TL `Message`: one of the constructors below.
+message Message {
+  oneof kind {
+    MessageEmpty empty = 1;
+    MessageRegular regular = 2;
+    MessageService service = 3;
+  }
+}
+
+// The message is gone (deleted, or not visible to the caller).
+message MessageEmpty {
+  int64 id = 1;
+  int64 conversation_id = 2;
+}
+
+message MessageRegular {
+  int64 id = 1;
+  int64 conversation_id = 2;
+  optional int64 author_id = 3;
+  // Plaintext (server-side conversations only).
+  optional string body = 4;
+  optional MessageMedia media = 5;
+  // Other structured content (poll, link card…) as a JSON object (≤ 16 KiB). Typed
+  // constructors will replace it in later layers.
+  // A shared place: `{"location": {"lat", "lng", "accuracy"?, "title"?, "address"?}}` —
+  // degrees, `accuracy` in metres («моё местоположение»), `title`/`address` for a place found
+  // on the map. The server checks it and keeps only these fields; an edit can't change it.
+  optional string content_json = 6;
+  // E2EE conversations: MLS PrivateMessage. Never together with body/media/content.
+  optional bytes ciphertext = 7;
+  optional int64 epoch = 8;
+  optional int64 sender_device_id = 9;
+  optional int64 reply_to_id = 10;
+  optional int64 thread_root_id = 11;
+  optional int64 edited_at_ms = 12;
+  int64 created_at_ms = 13;
+  repeated Reaction reactions = 14;
+  // Echo of the client's idempotency nonce (send result and the matching update only).
+  optional string nonce = 15;
+  // Layer 3: pinned in its conversation.
+  optional bool pinned = 16;
+  // Layer 3: quoted preview of the message replied to (with `reply_to_id`).
+  optional MessageReplyHeader reply_to = 17;
+  // Layer 3: the message was forwarded (messages.forward).
+  optional MessageForwardHeader fwd_from = 18;
+  // Layer 7: sent «без звука» (only in the send result and the live update).
+  optional bool silent = 19;
+  // Layer 8: the thread under this message.
+  optional ThreadInfo thread = 20;
+  // Layer 11: the message replies to this story (it may have expired since).
+  optional StoryRef story_reply = 21;
+  // Layer 12: buttons under a bot's message (Bot API `InlineKeyboardMarkup`).
+  optional InlineKeyboard inline_keyboard = 22;
+  // Layer 12: sent by a person through a bot's Mini App (Bot API `answerWebAppQuery`).
+  optional int64 via_bot_id = 23;
+  // Layer 11, broadcast posts: how many subscribers saw it.
+  optional int64 views = 24;
+  // Layer 19: previews of the other messages answered at once (after `reply_to`, in order).
+  repeated MessageReplyHeader extra_replies = 25;
+  // Layer 20: every photo and video of an album in order (`media` is the first one too).
+  repeated MessageMedia album = 26;
+  // Layer 21: Cordice restricted this message. Withheld (any reason but `sensitive`): body, media
+  // and content_json are absent, show `restriction.text`. `sensitive`: blur all its media.
+  optional Restriction restriction = 27;
+  // A bot's card above the text (Bot API `card` of sendMessage / answerWebAppQuery): a title, one
+  // big line and a caption — e.g. «Перевод · 25 USDT · Готово». `body` holds the same as text.
+  optional BotCard card = 28;
+  // E2EE chats: the server's message-franking tag over the sender's commitment and this
+  // envelope (docs/security/e2ee-chats.md §6); a report sends it back with the opening key.
+  optional bytes franking_commitment = 29;
+  optional bytes franking_tag = 30;
+}
+
+message BotCard {
+  optional string title = 1;
+  // The big line (≤ 64).
+  string value = 2;
+  optional string caption = 3;
+  // default | success | warning | danger: the caption's colour.
+  string style = 4;
+}
+
+// Layer 8: a thread as its root message shows it.
+message ThreadInfo {
+  string title = 1;
+  int64 reply_count = 2;
+  optional int64 last_reply_at_ms = 3;
+  // Up to 3 latest repliers, most recent first.
+  repeated int64 participant_ids = 4;
+  bool archived = 5;
+}
+
+// Layer 3: what a reply shows above the text. Server-side chats carry a text preview;
+// in E2EE chats only ids (the client resolves the quote locally).
+message MessageReplyHeader {
+  int64 message_id = 1;
+  optional int64 author_id = 2;
+  // First ≤ 100 characters of the quoted text.
+  optional string text = 3;
+  // The quoted message is gone (deleted for everyone or hidden for the caller).
+  bool deleted = 4;
+  // "photo" | "document" | "sticker" | "gif" when the quoted message carries media,
+  // "location" when it is a shared place.
+  optional string media_type = 5;
+}
+
+// Layer 3: origin of a forwarded message.
+message MessageForwardHeader {
+  // The original author (absent for system messages / deleted accounts).
+  optional int64 from_user_id = 1;
+  // When the original was sent.
+  int64 date_ms = 2;
+  // For public sources (broadcast / server channels), so a link can be built; in «Избранное» also
+  // the chat it was saved from, while the original exists and the owner may read it («к оригиналу»).
+  optional int64 from_conversation_id = 3;
+  optional int64 from_message_id = 4;
+  // Layer 25: the author hides the link to themselves («Пересылка сообщений»): only the name.
+  optional string from_name = 5;
+}
+
+// System message (member joined, channel created…).
+message MessageService {
+  int64 id = 1;
+  int64 conversation_id = 2;
+  optional int64 author_id = 3;
+  optional string body = 4;
+  optional string content_json = 5;
+  int64 created_at_ms = 6;
+}
+
+// ---------------------------------------------------------------- servers
+
+message Server {
+  int64 id = 1;
+  string name = 2;
+  optional string description = 3;
+  int64 owner_id = 4;
+  int32 avatar_color = 5;
+  bool is_public = 6;
+  int32 member_count = 7;
+  optional int64 system_channel_id = 8;
+  int64 created_at_ms = 9;
+  // Layer 11: pictures (REST POST/DELETE /api/v1/servers/{id}/icon and /banner), «X теперь
+  // с нами» in the system channel.
+  optional string icon_url = 10;
+  optional string banner_url = 11;
+  bool join_messages = 12;
+  optional string category = 13;
+  // Layer 15: the server's tag members may wear (2–4 characters) and its emoji badge.
+  optional string tag = 14;
+  optional string tag_badge = 15;
+  // Layer 21: the owner marked it «18+»: entering needs «мне есть 18» (content.confirmAdult),
+  // and iOS shows it only after content.setSettings(show_age_restricted) on the web or desktop.
+  bool age_restricted = 16;
+  // Layer 21 (servers.get): Cordice restricted the server.
+  optional Restriction restriction = 17;
+  // The server's address (crdc.xyz/<name>) and its shown extra addresses in order.
+  optional string username = 18;
+  repeated string usernames = 19;
+}
+
+message ServerPreview {
+  int64 id = 1;
+  string name = 2;
+  optional string description = 3;
+  int32 avatar_color = 4;
+  int32 member_count = 5;
+  // Layer 10 (searchPublic): I'm already in it.
+  bool joined = 6;
+  // Layer 11 (searchPublic): the catalog category, the icon.
+  optional string category = 7;
+  optional string icon_url = 8;
+  // Layer 21: «18+» (only adults who confirmed it see these in Discover).
+  bool age_restricted = 9;
+}
+
+message Category {
+  int64 id = 1;
+  string name = 2;
+  int32 position = 3;
+}
+
+message PermissionOverwrite {
+  OverwriteTarget target_type = 1;
+  int64 target_id = 2;
+  uint64 allow = 3;
+  uint64 deny = 4;
+}
+
+message Channel {
+  int64 id = 1;
+  int64 server_id = 2;
+  optional int64 category_id = 3;
+  string name = 4;
+  ChannelType type = 5;
+  optional string topic = 6;
+  int32 position = 7;
+  int32 slowmode_seconds = 8;
+  int32 user_limit = 9;
+  // `@everyone` cannot see it.
+  bool private = 10;
+  // The caller's effective permissions in this channel.
+  uint64 permissions = 11;
+  repeated PermissionOverwrite overwrites = 12;
+  // Layer 3, text-like channels, per viewer (absent in updates): the newest message,
+  // the caller's read marker and counters (see Membership).
+  optional int64 last_message_id = 13;
+  optional int64 last_read_message_id = 14;
+  optional int32 unread_count = 15;
+  optional int32 mention_count = 16;
+  // Layer 21: the channel is «18+» (content.setAgeRestricted); the server itself may be too.
+  bool age_restricted = 17;
+  // Which reactions members may put (absent = all; conversations.setChatReactions, MANAGE_CHANNELS).
+  optional ChatReactions reactions = 18;
+}
+
+message Role {
+  int64 id = 1;
+  string name = 2;
+  int32 color = 3;
+  bool hoist = 4;
+  bool mentionable = 5;
+  int32 position = 6;
+  uint64 permissions = 7;
+  repeated string permission_names = 8;
+  bool is_everyone = 9;
+  // Layer 15: the second colour of the name — `color` → `color2` left to right.
+  optional int32 color2 = 10;
+  // Layer 17: the role of this app (its bot): made on install, can't be assigned or deleted by hand.
+  optional int64 managed_app_id = 11;
+}
+
+message ServerFull {
+  Server server = 1;
+  repeated Category categories = 2;
+  // Only channels the caller can see.
+  repeated Channel channels = 3;
+  repeated Role roles = 4;
+  repeated int64 my_role_ids = 5;
+  uint64 my_permissions = 6;
+  // Layer 3: who is in which voice channel (channels the caller can see).
+  repeated VoiceState voice_states = 7;
+  // Layer 4: live stages (channels the caller can see).
+  repeated StageInstance stages = 8;
+}
+
+message InvitePreview {
+  string code = 1;
+  ServerPreview server = 2;
+  optional int64 expires_at_ms = 3;
+}
+
+// ---------------------------------------------------------------- layer 2: social & presence
+
+// Custom status: emoji + text (≤ 60 characters), optionally expiring.
+message CustomStatus {
+  optional string emoji = 1;
+  optional string text = 2;
+  optional int64 expires_at_ms = 3;
+}
+
+// «был в сети» as the viewer may see it (Telegram-style rounding).
+enum LastSeenKind {
+  LAST_SEEN_KIND_UNSPECIFIED = 0;
+  // `last_seen_ms` is set (rounded down to the minute).
+  LAST_SEEN_KIND_EXACT = 1;
+  // «недавно» — within 3 days.
+  LAST_SEEN_KIND_RECENTLY = 2;
+  // «на этой неделе».
+  LAST_SEEN_KIND_WITHIN_WEEK = 3;
+  // «в этом месяце».
+  LAST_SEEN_KIND_WITHIN_MONTH = 4;
+  // «давно».
+  LAST_SEEN_KIND_LONG_AGO = 5;
+  // Never / hidden (blocked).
+  LAST_SEEN_KIND_UNKNOWN = 6;
+}
+
+message UserPresence {
+  int64 user_id = 1;
+  // As the caller may see it: OFFLINE when hidden by privacy, blocked or invisible.
+  PresenceStatus status = 2;
+  optional CustomStatus custom_status = 3;
+  LastSeenKind last_seen = 4;
+  optional int64 last_seen_ms = 5;
+}
+
+message UserList {
+  repeated User users = 1;
+}
+
+message Contact {
+  User user = 1;
+  optional string alias = 2;
+  bool favorite = 3;
+  // Both have each other: friends.
+  bool mutual = 4;
+  int64 created_at_ms = 5;
+}
+
+enum FriendRequestStatus {
+  FRIEND_REQUEST_STATUS_UNSPECIFIED = 0;
+  FRIEND_REQUEST_STATUS_PENDING = 1;
+  FRIEND_REQUEST_STATUS_ACCEPTED = 2;
+  FRIEND_REQUEST_STATUS_DECLINED = 3;
+  FRIEND_REQUEST_STATUS_CANCELLED = 4;
+}
+
+message FriendRequest {
+  int64 id = 1;
+  int64 from_user_id = 2;
+  int64 to_user_id = 3;
+  FriendRequestStatus status = 4;
+  int64 created_at_ms = 5;
+  // The other side (list results).
+  optional User user = 6;
+}
+
+// «Кто может …» audiences.
+enum PrivacyAudience {
+  PRIVACY_AUDIENCE_UNSPECIFIED = 0;
+  PRIVACY_AUDIENCE_EVERYONE = 1;
+  PRIVACY_AUDIENCE_CONTACTS = 2;
+  PRIVACY_AUDIENCE_NOBODY = 3;
+}
+
+// «Кто может слать заявки».
+enum FriendRequestPolicy {
+  FRIEND_REQUEST_POLICY_UNSPECIFIED = 0;
+  FRIEND_REQUEST_POLICY_EVERYONE = 1;
+  FRIEND_REQUEST_POLICY_FRIENDS_OF_FRIENDS = 2;
+  FRIEND_REQUEST_POLICY_SHARED_SERVERS = 3;
+  FRIEND_REQUEST_POLICY_NOBODY = 4;
+}
+
+message PrivacySettings {
+  FriendRequestPolicy friend_requests = 1;
+  PrivacyAudience find_by_phone = 2;
+  PrivacyAudience find_by_email = 3;
+  // Online status and the exact «был в сети» (others see a rounded value).
+  PrivacyAudience last_seen = 4;
+  PrivacyAudience calls = 5;
+  PrivacyAudience groups = 6;
+  // Layer 3: «Отметки о прочтении» (default on). Reciprocal: turning it off also hides
+  // other people's receipts from you. Absent in account.setPrivacy = unchanged.
+  optional bool read_receipts = 7;
+  // Layer 25 (docs/design/settings.md §4.3). UNSPECIFIED in account.setPrivacy = unchanged, so
+  // older clients never reset them.
+  // «Номер телефона» — who sees my number in my profile (default NOBODY).
+  PrivacyAudience show_phone = 8;
+  // «Фото профиля» — who sees my photo and cover (others get no avatar_url / cover_url).
+  PrivacyAudience profile_photo = 9;
+  // «О себе» — who sees my bio.
+  PrivacyAudience about = 10;
+  // «Пересылка сообщений» — whose forwards of my messages link to me (others: only my name,
+  // MessageForwardHeader.from_name, no from_user_id).
+  PrivacyAudience forwards = 11;
+  // «Голосовые и кружки» — who may send me voice and video messages (others: PRIVACY_VOICE).
+  PrivacyAudience voice_messages = 12;
+  // «Сообщения» — who may write to me in private chats: EVERYONE or CONTACTS (NOBODY is refused).
+  // Replaces the REST /api/v1/me/premium `new_messages` (kept as an alias).
+  PrivacyAudience messages = 13;
+  // Output only (ignored by setPrivacy; use account.setPrivacyExceptions): «Всегда разрешать» /
+  // «Никогда не разрешать» of every rule.
+  repeated PrivacyException exceptions = 14;
+  // Layer 25: «День рождения» — who sees my birthday (default CONTACTS).
+  PrivacyAudience birthday = 15;
+}
+
+// Layer 25: the rules that take exceptions.
+enum PrivacyRule {
+  PRIVACY_RULE_UNSPECIFIED = 0;
+  PRIVACY_RULE_LAST_SEEN = 1;
+  PRIVACY_RULE_CALLS = 2;
+  PRIVACY_RULE_GROUPS = 3;
+  PRIVACY_RULE_SHOW_PHONE = 4;
+  PRIVACY_RULE_PROFILE_PHOTO = 5;
+  PRIVACY_RULE_ABOUT = 6;
+  PRIVACY_RULE_FORWARDS = 7;
+  PRIVACY_RULE_VOICE_MESSAGES = 8;
+  PRIVACY_RULE_MESSAGES = 9;
+  PRIVACY_RULE_BIRTHDAY = 10;
+}
+
+// Layer 25: one person in a rule's «Всегда разрешать» (allow) or «Никогда не разрешать» list.
+// An exception beats the audience; a block beats everything.
+message PrivacyException {
+  PrivacyRule rule = 1;
+  int64 user_id = 2;
+  bool allow = 3;
+  // For the list screen (absent for deleted accounts).
+  optional User user = 4;
+}
+
+// ---------------------------------------------------------------- layer 2: servers
+
+message ServerMember {
+  User user = 1;
+  optional string nick = 2;
+  int64 joined_at_ms = 3;
+  optional int64 timeout_until_ms = 4;
+  repeated int64 role_ids = 5;
+}
+
+// Layer 3: a ban of a server (members.getBans).
+message ServerBan {
+  User user = 1;
+  optional string reason = 2;
+  optional int64 banned_by = 3;
+  int64 created_at_ms = 4;
+}
+
+message Invite {
+  string code = 1;
+  // `https://crdc.xyz/+<code>`.
+  string url = 2;
+  int64 server_id = 3;
+  optional int64 channel_id = 4;
+  optional int64 inviter_id = 5;
+  int32 max_uses = 6;
+  int32 uses = 7;
+  optional int64 expires_at_ms = 8;
+  bool temporary = 9;
+  int64 created_at_ms = 10;
+}
+
+// ---------------------------------------------------------------- layer 2: notifications
+
+enum NotifyLevel {
+  NOTIFY_LEVEL_UNSPECIFIED = 0;
+  // «Все сообщения».
+  NOTIFY_LEVEL_ALL = 1;
+  // «Только упоминания».
+  NOTIFY_LEVEL_MENTIONS = 2;
+  // «Ничего».
+  NOTIFY_LEVEL_NOTHING = 3;
+}
+
+// Layer 6: what «… печатает» says.
+enum TypingAction {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  // Typing is the default action; renaming would break every client's generated code.
+  TYPING_ACTION_TYPING = 0;
+  TYPING_ACTION_RECORD_VOICE = 1;
+  TYPING_ACTION_UPLOAD = 2;
+  // Stopped (sent the message, cancelled the recording).
+  TYPING_ACTION_CANCEL = 3;
+}
+
+message NotifySettings {
+  // «Не беспокоить» by schedule (local time).
+  bool dnd_enabled = 1;
+  // Minutes of the day 0–1439; end < start = over midnight.
+  int32 dnd_start_minute = 2;
+  int32 dnd_end_minute = 3;
+  // Bit 0 = Monday … bit 6 = Sunday (the day the period starts).
+  int32 dnd_days = 4;
+  // The user's offset from UTC (Tashkent = 300).
+  int32 utc_offset_minutes = 5;
+  // Exceptions: calls and favourite people keep their sound during DND.
+  bool dnd_allow_calls = 6;
+  bool dnd_allow_favorites = 7;
+  // «Не слать пуш на телефон, если активен десктоп».
+  bool skip_mobile_when_desktop = 8;
+  // Level for server channels without an override.
+  NotifyLevel server_default_level = 9;
+  // Layer 6: «Текст сообщения» off — pushes carry the sender, not the text.
+  bool hide_preview = 10;
+  // Layer 25: notifications by chat type (docs/design/settings.md §4.6). Absent in
+  // account.updateNotifySettings = unchanged (older clients). A chat's own level (an exception,
+  // account.setChatNotify) beats its type; the type beats these global settings.
+  // «Личные чаты»: show notifications / show the text.
+  optional bool dm_enabled = 11;
+  optional bool dm_preview = 12;
+  // «Группы».
+  optional bool group_enabled = 13;
+  optional bool group_preview = 14;
+  // «Каналы» (broadcasts).
+  optional bool channel_enabled = 15;
+  optional bool channel_preview = 16;
+  // «Реакции»: notifications about reactions to my messages (DMs and groups). Absent = unchanged.
+  optional bool reactions_enabled = 17;
+}
+
+// ---------------------------------------------------------------- layer 3: voice presence
+
+// Who is in a voice channel / call. Speaking indicators are client-side (LiveKit audio
+// levels); the server tracks membership and self-reported state.
+message VoiceState {
+  int64 user_id = 1;
+  // The voice/stage channel, or the DM/group of a call.
+  int64 conversation_id = 2;
+  optional int64 server_id = 3;
+  bool self_mute = 4;
+  bool self_deaf = 5;
+  // Muted by a moderator or without SPEAK (stage audience).
+  bool server_mute = 6;
+  // Screen share.
+  bool streaming = 7;
+  // Camera.
+  bool video = 8;
+  int64 joined_at_ms = 9;
+  // Layer 4: deafened by a moderator.
+  bool server_deaf = 10;
+  // Layer 4, stages: in the audience (not a speaker). `server_mute` is set too.
+  bool suppressed = 11;
+  // Layer 4, stages: asked to speak.
+  optional int64 hand_raised_at_ms = 12;
+  // Calls E2EE: the ephemeral X25519 public key the device published for this call.
+  optional bytes call_pubkey = 13;
+}
+
+// ---------------------------------------------------------------- layer 4: calls, stages
+
+enum CallState {
+  CALL_STATE_UNSPECIFIED = 0;
+  // Ringing: nobody but the caller is in yet.
+  CALL_STATE_RINGING = 1;
+  // Someone answered.
+  CALL_STATE_ACTIVE = 2;
+  CALL_STATE_ENDED = 3;
+}
+
+enum CallEndReason {
+  CALL_END_REASON_UNSPECIFIED = 0;
+  // They talked; the last person left.
+  CALL_END_REASON_ENDED = 1;
+  // Nobody answered in time.
+  CALL_END_REASON_MISSED = 2;
+  // The callee declined (1:1).
+  CALL_END_REASON_DECLINED = 3;
+  // The callee was in another call (1:1).
+  CALL_END_REASON_BUSY = 4;
+  // The caller hung up before anyone answered.
+  CALL_END_REASON_CANCELLED = 5;
+}
+
+// A call in a DM or group. Media goes through LiveKit (voice.getToken / voice.join on the
+// same conversation); this only says who rings whom.
+message Call {
+  int64 id = 1;
+  int64 conversation_id = 2;
+  int64 caller_id = 3;
+  bool video = 4;
+  CallState state = 5;
+  int64 started_at_ms = 6;
+  optional int64 answered_at_ms = 7;
+  optional int64 ended_at_ms = 8;
+  CallEndReason end_reason = 9;
+  // Group calls: who declined (they are not rung any more).
+  repeated int64 declined_by = 10;
+}
+
+// A live stage of a server stage channel.
+message StageInstance {
+  int64 conversation_id = 1;
+  int64 server_id = 2;
+  string topic = 3;
+  optional int64 started_by = 4;
+  int64 started_at_ms = 5;
+}
+
+// ---------------------------------------------------------------- layer 7: stories
+
+// Who may see a story.
+enum StoryAudience {
+  STORY_AUDIENCE_UNSPECIFIED = 0;
+  // People in the owner's contacts.
+  STORY_AUDIENCE_CONTACTS = 1;
+  // Friends: mutual contacts (both have each other in contacts).
+  STORY_AUDIENCE_FRIENDS = 2;
+  // Only the listed people (`Story.selected_user_ids`).
+  STORY_AUDIENCE_SELECTED = 3;
+  // Layer 16: my close friends (stories.setCloseFriends).
+  STORY_AUDIENCE_CLOSE_FRIENDS = 4;
+}
+
+enum StoryMediaKind {
+  STORY_MEDIA_KIND_UNSPECIFIED = 0;
+  STORY_MEDIA_KIND_PHOTO = 1;
+  STORY_MEDIA_KIND_VIDEO = 2;
+}
+
+// Layer 16: a text story — a card with a background (no media).
+message StoryText {
+  // ≤ 700 characters.
+  string text = 1;
+  // Background palette index 1–8.
+  int32 background = 2;
+}
+
+// The photo / video of a story: an upload made with `upload.initUpload(story = true)`.
+// Download like message media: `upload.getFile(file_id, file_reference)` — the reference
+// is minted for the viewer, and access is checked again (the story must still be visible).
+message StoryMedia {
+  StoryMediaKind kind = 1;
+  int64 file_id = 2;
+  bytes file_reference = 3;
+  string content_type = 4;
+  int64 size = 5;
+  int32 width = 6;
+  int32 height = 7;
+  // Video only.
+  optional int32 duration_ms = 8;
+  // ≤ 1 KiB blurred preview, shown before the download.
+  optional bytes stripped_thumb = 9;
+  // The whole file at one URL on the user-content site, valid while `file_reference` is
+  // (local storage; absent with S3 and in pushed updates — use upload.getFile then).
+  optional string url = 10;
+}
+
+// Layer 7: a story — a photo or a video visible to the owner's audience for
+// `expires_at_ms - created_at_ms` (6, 12, 24 or 48 hours).
+message Story {
+  int64 id = 1;
+  int64 owner_id = 2;
+  StoryMedia media = 3;
+  // ≤ 200 characters.
+  optional string caption = 4;
+  int64 created_at_ms = 5;
+  int64 expires_at_ms = 6;
+  // Owner only (UNSPECIFIED for everyone else).
+  StoryAudience audience = 7;
+  // Owner only, with STORY_AUDIENCE_SELECTED.
+  repeated int64 selected_user_ids = 8;
+  // Owner only: how many people viewed / reacted.
+  optional int32 view_count = 9;
+  optional int32 reaction_count = 10;
+  // The viewer's reaction (stories.react).
+  optional string my_reaction = 11;
+  // The viewer has seen it (stories.markViewed). Always true for the owner.
+  bool seen = 12;
+  // Layer 16: a text card instead of media (then `media` is absent).
+  optional StoryText text = 13;
+  // Layer 16: viewers may forward it.
+  bool allow_forward = 14;
+  // Layer 16: kept in the owner's profile after it expires.
+  bool in_profile = 15;
+  // Layer 21: `sensitive` — blur it until tapped (withheld stories are not sent at all).
+  optional Restriction restriction = 16;
+}
+
+// The active stories of one person.
+message UserStories {
+  User user = 1;
+  // Oldest first (the order they are watched in).
+  repeated Story stories = 2;
+  // At least one of `stories` is not seen yet.
+  bool has_unseen = 3;
+  // The newest story of this person the viewer has seen (0: none).
+  int64 max_read_id = 4;
+}
+
+// Layer 7: a message that replies to a story (a DM to the story's owner).
+message StoryRef {
+  int64 owner_id = 1;
+  int64 story_id = 2;
+}
+
+// ---------------------------------------------------------------- layer 12: bots
+// Keyboards of bot messages, in the shape of Telegram's Bot API (see docs/bots.md).
+
+message InlineKeyboard {
+  repeated InlineButtonRow rows = 1;
+}
+
+message InlineButtonRow {
+  repeated InlineButton buttons = 1;
+}
+
+// One button under a message. Pressing it:
+//   callback_data → bots.pressButton (the bot answers with a toast / alert / link);
+//   url → open the link (ask first); web_app_url → bots.requestWebView (INLINE_BUTTON);
+//   copy_text → copy to the clipboard.
+message InlineButton {
+  string text = 1;
+  oneof action {
+    string callback_data = 2;
+    string url = 3;
+    string web_app_url = 4;
+    string copy_text = 5;
+  }
+}
+
+// A keyboard the bot puts instead of the usual one (Bot API `ReplyKeyboardMarkup`).
+// A plain button sends its text as a message; a `web_app_url` one opens the Mini App
+// (bots.requestWebView, KEYBOARD_BUTTON) that may send data back (bots.sendWebViewData).
+message ReplyKeyboard {
+  repeated KeyboardButtonRow rows = 1;
+  // Fit the height to the buttons (otherwise as tall as the system keyboard).
+  bool resize = 2;
+  // Hide it after a press (it stays available behind the keyboard toggle).
+  bool one_time = 3;
+  // Keep it shown even while the usual keyboard is open.
+  bool persistent = 4;
+  optional string placeholder = 5;
+}
+
+message KeyboardButtonRow {
+  repeated KeyboardButton buttons = 1;
+}
+
+message KeyboardButton {
+  string text = 1;
+  optional string web_app_url = 2;
+}
+
+// The chat's current bot keyboard: a reply keyboard, a «force reply» (reply to the bot's
+// last message with this placeholder), or nothing (removed).
+message BotKeyboard {
+  int64 bot_id = 1;
+  oneof kind {
+    ReplyKeyboard keyboard = 2;
+    ForceReply force_reply = 3;
+  }
+  // The message that set it (force reply answers it).
+  int64 message_id = 4;
+}
+
+message ForceReply {
+  optional string placeholder = 1;
+}
+
+message BotCommand {
+  // Without the slash: [a-z0-9_]{1,32}.
+  string command = 1;
+  string description = 2;
+}
+
+// The button left of the input field in a chat with the bot.
+message MenuButton {
+  oneof kind {
+    // Opens the list of commands (the default when the bot has commands).
+    MenuButtonCommands commands = 1;
+    // Opens the bot's main Mini App.
+    MenuButtonWebApp web_app = 2;
+  }
+}
+
+message MenuButtonCommands {}
+
+message MenuButtonWebApp {
+  string text = 1;
+  string url = 2;
+}
+
+// What a client shows for a bot: the empty-chat card, «/» commands, the menu button and,
+// in one chat, the current keyboard.
+message BotInfo {
+  int64 bot_id = 1;
+  // Shown in the empty chat above «Начать» (≤ 512).
+  string description = 2;
+  // «О боте» in the profile (≤ 120).
+  string about = 3;
+  repeated BotCommand commands = 4;
+  optional MenuButton menu_button = 5;
+  // bots.getChatBots only: the keyboard the bot left in that chat.
+  optional BotKeyboard keyboard = 6;
+  // The owner only: where updates go (empty: getUpdates), and the delivery state.
+  optional BotWebhookInfo webhook = 7;
+  // The attachment menu: chat types its Mini App opens from (empty: not there).
+  repeated string attach_menu = 8;
+  // The «официальный» mark (set by Cordice staff): a partner service Cordice vouches for.
+  bool official = 9;
+  // The bot's own terms and privacy policy (shown in the «Сервис партнёра» sheet).
+  optional string terms_url = 10;
+  optional string privacy_url = 11;
+  // It is in my attachment menu now.
+  bool in_attach_menu = 12;
+}
+
+message BotWebhookInfo {
+  string url = 1;
+  int32 pending_update_count = 2;
+  optional int64 last_error_at_ms = 3;
+  optional string last_error_message = 4;
+}

@@ -1,0 +1,130 @@
+// Cordice client API — `stories.*` (layer 11): photos / videos that disappear after
+// 6–48 hours, visible to the owner's contacts, friends (mutual contacts) or a list.
+//
+//   post:     upload.initUpload(story = true) → getPartUrls → completeUpload →
+//             stories.post(media = InputMedia{file_id}, caption?, audience, period_hours?)
+//   watch:    stories.getFeed → stories.markViewed (as each story is shown)
+//   reply:    messages.send(story_reply = StoryRef{owner_id, story_id}) in the DM with the
+//             owner; a reaction is stories.react.
+//   pushes:   UpdateStory (posted / deleted) to the people who may see it and the owner's
+//             devices; UpdateStoryViews (counters) to the owner. Both ephemeral (pts = 0)
+//             and only sent to layer ≥ 7 connections.
+//
+// Blocking (either direction) hides stories both ways. Expired stories disappear from
+// every list at once; the owner can still read their viewers until the hourly cleanup
+// (24 hours after expiry).
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+service StoriesService {
+  rpc Post(PostStoryRequest) returns (Story);
+  // People with active stories I may see: me first (if I have any), then people with
+  // unseen stories (newest first), then the rest (newest first).
+  rpc GetFeed(GetStoriesFeedRequest) returns (StoriesFeed) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The active stories of one person that I may see (empty if none / not allowed).
+  rpc GetUserStories(GetUserStoriesRequest) returns (UserStories) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc MarkViewed(MarkStoriesViewedRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Owner only: who viewed a story, reactions first, then newest first.
+  rpc GetViewers(GetStoryViewersRequest) returns (StoryViewerList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One reaction per viewer; an empty `emoji` removes it. Reacting also marks it viewed.
+  rpc React(ReactStoryRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Owner only.
+  rpc Delete(DeleteStoryRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Layer 16: my close friends (STORY_AUDIENCE_CLOSE_FRIENDS).
+  rpc GetCloseFriends(GetCloseFriendsRequest) returns (CloseFriends) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetCloseFriends(CloseFriends) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message PostStoryRequest {
+  // A completed `upload.initUpload(story = true)` upload: a photo (image/jpeg, png, webp…)
+  // or a video (video/*). width / height / duration_ms override what the upload declared.
+  // Layer 16: absent for a text story (`text`).
+  InputMedia media = 1;
+  // ≤ 200 characters.
+  optional string caption = 2;
+  StoryAudience audience = 3;
+  // STORY_AUDIENCE_SELECTED: 1–100 people.
+  repeated int64 selected_user_ids = 4;
+  // 6, 12, 24 (default) or 48.
+  optional int32 period_hours = 5;
+  // Layer 16: a text card (≤ 700 characters, background 1–8) instead of media.
+  optional StoryText text = 6;
+  // Layer 16: viewers may forward it (default true).
+  optional bool allow_forward = 7;
+  // Layer 16: keep it in my profile after it expires.
+  bool in_profile = 8;
+}
+
+message GetStoriesFeedRequest {}
+
+message StoriesFeed {
+  repeated UserStories users = 1;
+}
+
+message GetUserStoriesRequest {
+  int64 user_id = 1;
+}
+
+// Either the listed stories, or every story of `owner_id` up to `max_id` (both may be
+// given). Stories I may not see, my own and expired ones are skipped silently.
+message MarkStoriesViewedRequest {
+  // ≤ 200.
+  repeated int64 story_ids = 1;
+  optional int64 owner_id = 2;
+  optional int64 max_id = 3;
+}
+
+message GetStoryViewersRequest {
+  int64 story_id = 1;
+  optional uint32 offset = 2;
+  // 1–100, default 50.
+  optional uint32 limit = 3;
+}
+
+message StoryViewer {
+  User user = 1;
+  int64 viewed_at_ms = 2;
+  optional string reaction = 3;
+}
+
+message StoryViewerList {
+  repeated StoryViewer viewers = 1;
+  // All viewers of the story.
+  int32 count = 2;
+  // Pass as `offset` for the next page (absent: no more).
+  optional uint32 next_offset = 3;
+}
+
+message ReactStoryRequest {
+  int64 story_id = 1;
+  string emoji = 2;
+}
+
+message DeleteStoryRequest {
+  int64 story_id = 1;
+}
+
+message GetCloseFriendsRequest {}
+
+message CloseFriends {
+  repeated int64 user_ids = 1;
+}

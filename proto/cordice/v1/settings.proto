@@ -1,0 +1,155 @@
+// Cordice client API — layer 25: chat folders (`folders.*`) and the chat list's pins and archive
+// (`dialogs.*`). Both are kept on the server, the same on every device; changes come to my other
+// devices as UpdateSettingsChanged (`folders`, `dialogs`). See docs/design/settings.md §4.5.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/messages.proto";
+import "cordice/v1/types.proto";
+
+// ---------------------------------------------------------------- folders.*
+
+service FoldersService {
+  // My folders in order.
+  rpc Get(GetFoldersRequest) returns (ChatFolderList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Creates (id = 0) or replaces one folder. Up to 20 folders, 100 chats in each list, a title of
+  // 1–12 characters, and something to include (a type or a chat).
+  rpc Save(ChatFolder) returns (ChatFolder);
+  rpc Delete(DeleteFolderRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The new order: all my folder ids.
+  rpc Reorder(ReorderFoldersRequest) returns (ChatFolderList) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // «Рекомендуемые»: ready folders I don't have yet (Непрочитанные, Личные, Группы, Каналы,
+  // Серверы, Боты). Add one with folders.save as it is.
+  rpc GetSuggested(GetSuggestedFoldersRequest) returns (SuggestedFolderList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Bits of ChatFolder.include_types.
+enum ChatFolderType {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  // Zero means no type.
+  CHAT_FOLDER_TYPE_NONE = 0;
+  // Private chats with my contacts.
+  CHAT_FOLDER_TYPE_CONTACTS = 1;
+  // Private chats with people not in my contacts.
+  CHAT_FOLDER_TYPE_NON_CONTACTS = 2;
+  CHAT_FOLDER_TYPE_GROUPS = 4;
+  // Broadcast channels.
+  CHAT_FOLDER_TYPE_CHANNELS = 8;
+  // My servers.
+  CHAT_FOLDER_TYPE_SERVERS = 16;
+  // Private chats with bots.
+  CHAT_FOLDER_TYPE_BOTS = 32;
+}
+
+message ChatFolder {
+  // 0 in folders.save = a new folder.
+  int64 id = 1;
+  // 1–12 characters.
+  string title = 2;
+  // One emoji as the icon.
+  optional string emoji = 3;
+  // ChatFolderType bits.
+  uint32 include_types = 4;
+  bool exclude_muted = 5;
+  bool exclude_read = 6;
+  bool exclude_archived = 7;
+  // Conversations always in the folder / never in it, and pinned inside it (in order; pinned
+  // chats are in the folder too).
+  repeated int64 include_ids = 8;
+  repeated int64 exclude_ids = 9;
+  repeated int64 pinned_ids = 10;
+}
+
+message GetFoldersRequest {}
+
+message ChatFolderList {
+  repeated ChatFolder folders = 1;
+}
+
+message DeleteFolderRequest {
+  int64 id = 1;
+}
+
+message ReorderFoldersRequest {
+  repeated int64 ids = 1;
+}
+
+message GetSuggestedFoldersRequest {}
+
+message SuggestedFolder {
+  // id = 0.
+  ChatFolder folder = 1;
+  // «Сообщения, которые вы ещё не прочитали».
+  string description = 2;
+}
+
+message SuggestedFolderList {
+  repeated SuggestedFolder folders = 1;
+}
+
+// ---------------------------------------------------------------- dialogs.*
+
+service DialogsService {
+  // Pins or unpins a chat in my list (10 pinned in the list and 10 in the archive). A new pin goes
+  // first.
+  rpc SetPinned(SetDialogPinnedRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The new order of pinned chats (the listed ones first, in this order).
+  rpc ReorderPinned(ReorderPinnedDialogsRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Moves chats into the archive or out of it (up to 100; archiving unpins). A new message brings
+  // a chat that isn't muted back out, like Telegram.
+  rpc SetArchived(SetDialogsArchivedRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // My pinned chats in order (whatever their last activity, so the first page of the list need
+  // not hold them).
+  rpc GetPinned(GetPinnedDialogsRequest) returns (ConversationList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Message requests (as in Signal; Membership.request): accept — the chat turns ordinary and the
+  // sender joins my contacts; decline — the chat is cleared for me and leaves the list (their next
+  // message brings it back, still a request). The sender is not told either way. To block, also
+  // call contacts.block.
+  rpc AcceptRequest(DialogRequestRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeclineRequest(DialogRequestRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message DialogRequestRequest {
+  int64 conversation_id = 1;
+}
+
+message SetDialogPinnedRequest {
+  int64 conversation_id = 1;
+  bool pinned = 2;
+}
+
+message ReorderPinnedDialogsRequest {
+  repeated int64 conversation_ids = 1;
+  // The archive's pins.
+  bool archived = 2;
+}
+
+message SetDialogsArchivedRequest {
+  repeated int64 conversation_ids = 1;
+  bool archived = 2;
+}
+
+message GetPinnedDialogsRequest {
+  bool archived = 1;
+}

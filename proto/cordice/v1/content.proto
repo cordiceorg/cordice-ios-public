@@ -1,0 +1,68 @@
+// Cordice client API — `content.*` (layer 21): «18+» spaces and the account's content settings.
+// See docs/security/sensitive-content.md.
+//
+// Pornography is banned in every public space, «18+» ones included. «18+» is for mature themes
+// (profanity, alcohol, horror, harm reduction, sex education…). Cordice asks for 16+ at sign-up,
+// so 16–17-year-olds exist: entering an «18+» server, channel, group or broadcast needs a one-time
+// «мне есть 18» (confirmAdult; no birth date is asked or kept). Without it the server answers
+// AGE_RESTRICTED: show the confirmation dialog, then retry.
+//
+// iOS (App Store 1.2): «18+» spaces are hidden in the iOS app until the person turns
+// show_age_restricted on in the web or desktop app; the iOS app gets AGE_RESTRICTED_HIDDEN and
+// can only say where to turn it on (setSettings from iOS fails with CONTENT_SETTINGS_FORBIDDEN).
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+service ContentService {
+  rpc GetSettings(GetContentSettingsRequest) returns (ContentSettings) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // «Мне есть 18»: kept on the account from now on (all devices).
+  rpc ConfirmAdult(ConfirmAdultRequest) returns (ContentSettings) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Not from iOS (CONTENT_SETTINGS_FORBIDDEN). Turning show_age_restricted on needs confirmAdult.
+  rpc SetSettings(SetContentSettingsRequest) returns (ContentSettings) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // The owner marks a space «18+» or takes the mark off: a server (MANAGE_SERVER), a server channel
+  // (MANAGE_CHANNELS), a group or a broadcast (its owner or an admin who may change its info).
+  rpc SetAgeRestricted(SetAgeRestrictedRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GetContentSettingsRequest {}
+
+message ConfirmAdultRequest {
+  // Layer 25: the birthday (with the year) — saved like account.setBirthday and must say 18+.
+  // Without it the saved birthday decides; with none saved, layer ≥ 25 gets BIRTHDAY_REQUIRED
+  // (older apps keep the plain «мне есть 18»).
+  optional Birthday birthday = 1;
+}
+
+message ContentSettings {
+  // The person said «мне есть 18».
+  bool adult_confirmed = 1;
+  optional int64 adult_confirmed_at_ms = 2;
+  // «18+» spaces are visible in the iOS app too.
+  bool show_age_restricted = 3;
+  // This app may change show_age_restricted (false on iOS).
+  bool can_change_show_age_restricted = 4;
+}
+
+message SetContentSettingsRequest {
+  optional bool show_age_restricted = 1;
+}
+
+message SetAgeRestrictedRequest {
+  oneof target {
+    int64 server_id = 1;
+    // A server channel, a group or a broadcast.
+    int64 conversation_id = 2;
+  }
+  bool age_restricted = 3;
+}

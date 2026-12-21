@@ -1,0 +1,121 @@
+// Cordice client API — `keys.*`: MLS key packages and the handshake queue.
+//
+// The server never sees plaintext of E2EE conversations: KeyPackages, Welcome,
+// Commit and Proposal messages are opaque bytes routed between devices.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+service KeysService {
+  // Uploads one-time KeyPackages (and optionally replaces the last-resort one) for
+  // the calling device.
+  rpc UploadKeyPackages(UploadKeyPackagesRequest) returns (KeyPackageCount);
+  rpc GetKeyPackageCount(GetKeyPackageCountRequest) returns (KeyPackageCount) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Claims one KeyPackage per device of a user (consumed atomically).
+  rpc ClaimKeyPackages(ClaimKeyPackagesRequest) returns (ClaimedKeyPackages);
+  // The user's signed-in devices that can be in E2EE chats (they published KeyPackages): a
+  // member's new device is added to the chat's MLS group, a signed-out one removed.
+  rpc GetDevices(GetDevicesRequest) returns (DeviceList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Queues Welcome/Commit/Proposal messages for devices of an E2EE conversation.
+  rpc SendMls(SendMlsRequest) returns (Empty);
+  // Handshake messages queued for the calling device.
+  rpc FetchMls(FetchMlsRequest) returns (MlsMessageList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Drops queued messages up to and including `up_to`.
+  rpc AckMls(AckMlsRequest) returns (AckMlsResult) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message KeyPackage {
+  // MLS cipher suite id (1 = MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519).
+  int32 cipher_suite = 1;
+  bytes data = 2;
+}
+
+message UploadKeyPackagesRequest {
+  repeated KeyPackage key_packages = 1;
+  optional KeyPackage last_resort = 2;
+}
+
+message GetKeyPackageCountRequest {}
+
+message KeyPackageCount {
+  int64 available = 1;
+}
+
+message ClaimKeyPackagesRequest {
+  int64 user_id = 1;
+  // Only these devices of the user (a new device joining a chat); empty — every device.
+  repeated int64 device_ids = 2;
+}
+
+message GetDevicesRequest {
+  int64 user_id = 1;
+}
+
+message DeviceList {
+  int64 user_id = 1;
+  repeated int64 device_ids = 2;
+}
+
+message ClaimedKeyPackage {
+  int64 device_id = 1;
+  int32 cipher_suite = 2;
+  bytes data = 3;
+  bool last_resort = 4;
+}
+
+message ClaimedKeyPackages {
+  int64 user_id = 1;
+  repeated ClaimedKeyPackage key_packages = 2;
+}
+
+message MlsEnvelope {
+  int64 device_id = 1;
+  // ≤ 256 KiB.
+  bytes payload = 2;
+}
+
+message SendMlsRequest {
+  int64 conversation_id = 1;
+  MlsKind kind = 2;
+  optional int64 epoch = 3;
+  repeated MlsEnvelope messages = 4;
+}
+
+message FetchMlsRequest {
+  optional int64 after = 1;
+  // 1–500, default 100.
+  optional uint32 limit = 2;
+}
+
+message MlsMessage {
+  int64 id = 1;
+  optional int64 conversation_id = 2;
+  optional int64 sender_user_id = 3;
+  optional int64 sender_device_id = 4;
+  MlsKind kind = 5;
+  optional int64 epoch = 6;
+  bytes payload = 7;
+  int64 created_at_ms = 8;
+}
+
+message MlsMessageList {
+  repeated MlsMessage messages = 1;
+}
+
+message AckMlsRequest {
+  int64 up_to = 1;
+}
+
+message AckMlsResult {
+  int64 removed = 1;
+}

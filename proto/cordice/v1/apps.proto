@@ -1,0 +1,242 @@
+// Cordice client API — `apps.*` (layer 17): the app platform (docs/platform.md).
+//
+// An app is what a developer makes in the developer portal: a bot account, a signing key, event
+// subscriptions, install settings. People install apps into places — a server (the bot joins with
+// the app's managed role holding the granted permissions) or a group chat. The app itself talks
+// to the REST API `/api/v2/…` with its token and gets events over a WebSocket, a signed HTTPS
+// webhook or long polling (docs/developers/). Layer 12 bots are apps whose events speak the
+// Telegram Bot API (`AppApi.TELEGRAM`).
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+service AppsService {
+  // --- developer portal (the owner)
+  rpc CreateApp(CreateAppRequest) returns (CreatedApp);
+  rpc GetMyApps(GetMyAppsRequest) returns (AppList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetApp(AppRequest) returns (App) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Unset fields stay as they are.
+  rpc UpdateApp(UpdateAppRequest) returns (App);
+  // A new token; the old one stops working at once. Shown once.
+  rpc ResetAppToken(AppRequest) returns (AppToken);
+  rpc DeleteApp(AppRequest) returns (Empty);
+  // Sends a signed PING to the app's events URL (what saving the URL does) and says how it went.
+  rpc TestAppEvents(AppRequest) returns (AppEventsTest);
+
+  // --- installing (anyone who may manage the place)
+  // What the install screen shows: the app, what it asks for, where I can add it.
+  rpc GetInstallPreview(InstallPreviewRequest) returns (InstallPreview) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc InstallApp(InstallAppRequest) returns (AppInstall);
+  rpc UninstallApp(UninstallAppRequest) returns (Empty);
+  // Apps installed in a server or group (server settings → «Приложения»).
+  rpc GetPlaceApps(PlaceAppsRequest) returns (AppInstallList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum AppApi {
+  APP_API_UNSPECIFIED = 0;
+  // Our events and REST (`/api/v2`).
+  APP_API_CORDICE = 1;
+  // The Telegram Bot API adapter (`/api/v1/bot<token>/…`, docs/bots.md).
+  APP_API_TELEGRAM = 2;
+}
+
+enum PlaceKind {
+  PLACE_KIND_UNSPECIFIED = 0;
+  PLACE_KIND_SERVER = 1;
+  // A group chat or a broadcast channel.
+  PLACE_KIND_CHAT = 2;
+  // Personal install (stage 4): the app's commands are mine everywhere.
+  PLACE_KIND_USER = 3;
+}
+
+// Where an app is or may be installed.
+message Place {
+  PlaceKind kind = 1;
+  int64 id = 2;
+}
+
+// Event subscriptions (intents, docs/platform.md §4) are a bit mask:
+//   0 servers · 1 members* · 2 moderation · 3 expressions · 4 integrations · 5 webhooks ·
+//   6 invites · 7 voice_states · 8 presence* · 9 messages · 10 reactions · 11 typing ·
+//   12 direct_messages · 13 message_content* · 14 events · 15 automod · 16 polls · 17 payments
+// `*` privileged: only after the owner turns them on (App.privileged_intents).
+
+// The app as its owner sees it in the developer portal.
+message App {
+  int64 id = 1;
+  // The app's bot account (name, @username, avatar).
+  User bot = 2;
+  // ≤ 400, shown in the bot's profile.
+  string description = 3;
+  // ≤ 120: one line under the name.
+  string about = 4;
+  repeated string tags = 5;
+  // Ed25519 public key, hex: verifies X-Cordice-Signature on everything we send the app.
+  string public_key = 6;
+  AppApi api = 7;
+  // Event delivery: a signed HTTPS webhook (empty: WebSocket or long polling).
+  string events_url = 8;
+  optional int64 events_error_at_ms = 9;
+  optional string events_error = 10;
+  int32 pending_events = 11;
+  // Stage 2: interactions over HTTPS.
+  string interactions_url = 12;
+  // Subscriptions for webhook / polling delivery (bit mask, see above).
+  uint64 intents = 13;
+  // Privileged subscriptions the owner turned on.
+  uint64 privileged_intents = 14;
+  // Where it may be installed (SERVER, CHAT).
+  repeated PlaceKind install_contexts = 15;
+  // Server permissions asked for by default (bit mask of Role.permissions).
+  uint64 install_permissions = 16;
+  // Anyone may install it (false: only the owner).
+  bool public = 17;
+  string terms_url = 18;
+  string privacy_url = 19;
+  string support_url = 20;
+  int32 install_count = 21;
+  int64 created_at_ms = 22;
+  int64 owner_id = 23;
+}
+
+message AppList {
+  repeated App apps = 1;
+}
+
+message CreateAppRequest {
+  // 2–32: the bot's name.
+  string name = 1;
+  // The bot's @username; must end with «bot». Empty: made from the name.
+  string username = 2;
+}
+
+message CreatedApp {
+  App app = 1;
+  string token = 2;
+}
+
+message GetMyAppsRequest {}
+
+message AppRequest {
+  int64 app_id = 1;
+}
+
+message AppToken {
+  string token = 1;
+}
+
+message UpdateAppRequest {
+  int64 app_id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional string about = 4;
+  optional TagList tags = 5;
+  optional AppApi api = 6;
+  // Empty string: no webhook (WebSocket / polling). A new URL must answer a signed PING.
+  optional string events_url = 7;
+  optional string interactions_url = 8;
+  optional uint64 intents = 9;
+  optional uint64 privileged_intents = 10;
+  optional PlaceKindList install_contexts = 11;
+  optional uint64 install_permissions = 12;
+  optional bool public = 13;
+  optional string terms_url = 14;
+  optional string privacy_url = 15;
+  optional string support_url = 16;
+}
+
+message TagList {
+  repeated string tags = 1;
+}
+
+message PlaceKindList {
+  repeated PlaceKind kinds = 1;
+}
+
+message AppEventsTest {
+  bool ok = 1;
+  // Why not: no answer, wrong status, accepted a bad signature…
+  string error = 2;
+  int32 latency_ms = 3;
+}
+
+// The public side of an app (the install screen, the server's apps list).
+message AppProfile {
+  int64 id = 1;
+  User bot = 2;
+  string description = 3;
+  string about = 4;
+  repeated string tags = 5;
+  string terms_url = 6;
+  string privacy_url = 7;
+  int32 install_count = 8;
+  int64 created_at_ms = 9;
+  bool verified = 10;
+}
+
+message InstallPreviewRequest {
+  int64 app_id = 1;
+  // From the install link: overrides the app's defaults.
+  optional uint64 permissions = 2;
+  optional PlaceKind place_kind = 3;
+}
+
+// A place I may add the app to.
+message InstallTarget {
+  Place place = 1;
+  string title = 2;
+  int32 avatar_color = 3;
+  optional string avatar_url = 4;
+  // The app is there already.
+  bool installed = 5;
+  // Server: the permissions I hold — the app can't get more than that.
+  uint64 my_permissions = 6;
+}
+
+message InstallPreview {
+  AppProfile app = 1;
+  repeated PlaceKind contexts = 2;
+  // What the app asks for on a server (the installer may untick any).
+  uint64 permissions = 3;
+  repeated InstallTarget targets = 4;
+}
+
+message InstallAppRequest {
+  int64 app_id = 1;
+  Place place = 2;
+  // Server installs: what to grant (≤ what the app asks and I hold).
+  uint64 permissions = 3;
+}
+
+message AppInstall {
+  AppProfile app = 1;
+  Place place = 2;
+  uint64 permissions = 3;
+  optional int64 installed_by = 4;
+  int64 installed_at_ms = 5;
+  // Server installs: the app's managed role.
+  optional int64 role_id = 6;
+}
+
+message AppInstallList {
+  repeated AppInstall installs = 1;
+}
+
+message UninstallAppRequest {
+  int64 app_id = 1;
+  Place place = 2;
+}
+
+message PlaceAppsRequest {
+  Place place = 1;
+}

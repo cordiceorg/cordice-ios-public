@@ -1,0 +1,112 @@
+// Cordice client API — `contacts.*` (layer 2): discovery, contact list, friend
+// requests, blocks.
+syntax = "proto3";
+
+package cordice.v1;
+
+import "cordice/v1/types.proto";
+
+service ContactsService {
+  // Finds registered users among address-book entries. `hashes` are SHA-256 digests of
+  // normalized phone numbers (E.164, "+998901234567") / lowercase e-mails. The server
+  // HMACs them with a secret key, matches its index and never stores the uploads.
+  // ≤ 500 per call, 2000 lookups per day; found users become contacts.
+  rpc ImportContacts(ImportContactsRequest) returns (ImportedContacts);
+  rpc GetContacts(GetContactsRequest) returns (ContactList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddContact(AddContactRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteContacts(DeleteContactsRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Favourite people ring through «Не беспокоить» (if allowed in the settings).
+  rpc SetFavorite(SetFavoriteRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Friends the caller has in common with a user.
+  rpc GetMutualFriends(GetMutualFriendsRequest) returns (UserList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Respects the target's «Кто может слать заявки»; sending to someone who already
+  // sent you a request accepts it.
+  rpc SendFriendRequest(SendFriendRequestRequest) returns (FriendRequest);
+  rpc AcceptFriendRequest(FriendRequestAction) returns (FriendRequest);
+  rpc DeclineFriendRequest(FriendRequestAction) returns (FriendRequest);
+  rpc CancelFriendRequest(FriendRequestAction) returns (FriendRequest);
+  rpc GetFriendRequests(GetFriendRequestsRequest) returns (FriendRequests) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RemoveFriend(RemoveFriendRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Blocked users cannot DM, call, add to groups or see presence; blocking ends a
+  // friendship and cancels pending requests.
+  rpc Block(BlockRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc Unblock(BlockRequest) returns (Empty) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetBlocked(GetBlockedRequest) returns (UserList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ImportContactsRequest {
+  repeated bytes hashes = 1;
+}
+
+message ImportedContacts {
+  repeated User users = 1;
+  int32 remaining_today = 2;
+}
+
+message GetContactsRequest {}
+
+message ContactList {
+  repeated Contact contacts = 1;
+}
+
+message AddContactRequest {
+  int64 user_id = 1;
+}
+
+message DeleteContactsRequest {
+  repeated int64 user_ids = 1;
+}
+
+message SetFavoriteRequest {
+  int64 user_id = 1;
+  bool favorite = 2;
+}
+
+message GetMutualFriendsRequest {
+  int64 user_id = 1;
+}
+
+message SendFriendRequestRequest {
+  int64 user_id = 1;
+}
+
+message FriendRequestAction {
+  int64 request_id = 1;
+}
+
+message GetFriendRequestsRequest {}
+
+message FriendRequests {
+  repeated FriendRequest incoming = 1;
+  repeated FriendRequest outgoing = 2;
+}
+
+message RemoveFriendRequest {
+  int64 user_id = 1;
+}
+
+message BlockRequest {
+  int64 user_id = 1;
+}
+
+message GetBlockedRequest {}
