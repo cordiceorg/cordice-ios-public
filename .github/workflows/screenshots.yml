@@ -25,10 +25,22 @@ jobs:
         with:
           persist-credentials: false
 
+      # Release binaries, not Homebrew: brew takes half an hour on the Intel image.
       - name: Tools (protoc, XcodeGen)
+        env:
+          PROTOC: "29.3"
+          XCODEGEN: "2.44.1"
         run: |
-          brew install protobuf xcodegen
-          ls -d /Applications/Xcode*.app
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC/protoc-$PROTOC-osx-universal_binary.zip"
+          unzip -q /tmp/protoc.zip -d "$RUNNER_TEMP/protoc"
+          ln -s "$RUNNER_TEMP/protoc/bin/protoc" "$RUNNER_TEMP/bin/protoc"
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          unzip -q /tmp/xcodegen.zip -d "$RUNNER_TEMP"
+          ln -s "$RUNNER_TEMP/xcodegen/bin/xcodegen" "$RUNNER_TEMP/bin/xcodegen"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/protoc" --version
+          "$RUNNER_TEMP/bin/xcodegen" --version
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
           xcrun simctl list runtimes
@@ -40,7 +52,7 @@ jobs:
 
       - name: Generate protobuf sources and the Xcode project
         run: |
-          scripts/gen-proto.sh
+          bash scripts/gen-proto.sh
           xcodegen generate
 
       - name: Simulator
