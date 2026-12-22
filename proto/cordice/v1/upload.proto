@@ -21,7 +21,7 @@
 //   No deduplication for streamed files (the content address is unknown up front).
 //
 // Bytes never reach object storage unencrypted: the user-content site encrypts every
-// part on its way to disk or to the private S3 bucket (docs/security/at-rest-encryption.md).
+// part on its way to disk or to the private S3 bucket (cordice-docs/security/at-rest-encryption.md).
 //   download: upload.getFile with a fresh `file_reference` → presigned GET per part;
 //   send `Range: bytes=a-b` within a part for ranged reads.
 syntax = "proto3";
@@ -53,7 +53,7 @@ service UploadService {
 message GetQuotaRequest {}
 
 message UploadQuota {
-  // Deprecated, always false (paid tiers removed 13.11.2026, docs/backlog.md).
+  // Deprecated, always false (paid tiers removed 13.11.2026, cordice-docs/backlog.md).
   bool plus = 1;
   int64 max_file_bytes = 2;
   int64 daily_bytes = 3;
@@ -161,6 +161,10 @@ message UploadedFile {
 
 message GetFileRequest {
   int64 file_id = 1;
+  // Empty for a client-side encrypted file an E2EE message carries
+  // (SendMessageRequest.encrypted_file_ids): the chat's members may download it (the bytes
+  // are ciphertext, the key is inside the message), and the reply's `url` gets a fresh
+  // reference of its own.
   bytes file_reference = 2;
   // First part to return (default 0) and how many (default all, ≤ 64).
   optional uint32 first_part = 3;

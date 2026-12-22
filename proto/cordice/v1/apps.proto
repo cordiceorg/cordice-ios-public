@@ -1,4 +1,4 @@
-// Cordice client API — `apps.*` (layer 17): the app platform (docs/platform.md).
+// Cordice client API — `apps.*` (layer 17): the app platform (cordice-docs/platform.md).
 //
 // An app is what a developer makes in the developer portal: a bot account, a signing key, event
 // subscriptions, install settings. People install apps into places — a server (the bot joins with
@@ -46,7 +46,7 @@ enum AppApi {
   APP_API_UNSPECIFIED = 0;
   // Our events and REST (`/api/v2`).
   APP_API_CORDICE = 1;
-  // The Telegram Bot API adapter (`/api/v1/bot<token>/…`, docs/bots.md).
+  // The Telegram Bot API adapter (`/api/v1/bot<token>/…`, cordice-docs/bots.md).
   APP_API_TELEGRAM = 2;
 }
 
@@ -65,7 +65,7 @@ message Place {
   int64 id = 2;
 }
 
-// Event subscriptions (intents, docs/platform.md §4) are a bit mask:
+// Event subscriptions (intents, cordice-docs/platform.md §4) are a bit mask:
 //   0 servers · 1 members* · 2 moderation · 3 expressions · 4 integrations · 5 webhooks ·
 //   6 invites · 7 voice_states · 8 presence* · 9 messages · 10 reactions · 11 typing ·
 //   12 direct_messages · 13 message_content* · 14 events · 15 automod · 16 polls · 17 payments

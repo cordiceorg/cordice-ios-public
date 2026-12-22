@@ -1,6 +1,6 @@
 // Cordice client API — shared types (TL "types with constructors").
 //
-// Conventions (see server/docs/rpc.md):
+// Conventions (see cordice-server/docs/rpc.md):
 //   * a polymorphic TL type is a message with a single `oneof kind`, each case is a
 //     constructor message (`Message { oneof kind { MessageEmpty, MessageRegular, ... } }`);
 //   * TL flags (`flags.N?type`) are proto3 `optional` fields (explicit presence);
@@ -95,6 +95,9 @@ enum MlsKind {
   MLS_KIND_WELCOME = 1;
   MLS_KIND_COMMIT = 2;
   MLS_KIND_PROPOSAL = 3;
+  // An account key sealed by a device for a new device of the same account (linking, «Это я»). No conversation:
+  // the server delivers it only between devices of one user.
+  MLS_KIND_LINK = 4;
 }
 
 // ---------------------------------------------------------------- users
@@ -122,14 +125,14 @@ message User {
   optional ServerTag tag = 13;
   // Layer 21 (profile reads): Cordice restricted this profile (see Restriction).
   optional Restriction restriction = 14;
-  // Deprecated, always false: the Cordice+ ◆ badge (paid tiers removed 13.11.2026, docs/backlog.md).
+  // Deprecated, always false: the Cordice+ ◆ badge (paid tiers removed 13.11.2026, cordice-docs/backlog.md).
   // Kept so the field number is never reused.
   bool premium = 15;
   // The status emoji to show next to the name (like Telegram's emoji status); free for everyone.
   optional string emoji_status = 16;
   // Extra @names shown in the profile, in the owner's order («также @a, @b»), without `@`. The
   // primary stays in `username`. Extra names are only bought in the Name Market; hidden ones are
-  // not listed (docs/design/multi-usernames.md).
+  // not listed (cordice-design/docs/multi-usernames.md).
   repeated string usernames = 17;
   // Layer 25: the phone number (E.164), only in profile reads (users.getUser / getByUsername,
   // contacts.getContacts) and only when the owner's «Номер телефона» rule (show_phone) lets the
@@ -138,6 +141,18 @@ message User {
   // Layer 25: the birthday, only when the owner's «День рождения» rule lets the caller see it
   // (profile reads, like `phone`). `year` is left out when the owner hides it.
   optional Birthday birthday = 19;
+  // Marks only the server sets, by a decision of Cordice staff:
+  // trust them only in a User the server sent over the API, never in E2EE content, a forward
+  // header, a link preview or group metadata the members wrote. `verified`: Cordice confirmed who
+  // this account belongs to (a check mark next to the name). `scam` / `fake`: Cordice marked it as
+  // fraud / as posing as someone else («Мошенничество» / «Подделка» next to the name).
+  bool verified = 20;
+  bool scam = 21;
+  bool fake = 22;
+  // A Cordice support account (like Telegram's user.support): people write to it from «Задать вопрос»,
+  // staff answer. Server-side chat (never E2EE), no calls; its chat is writable, unlike `system`.
+  // Set only by the server.
+  bool support = 23;
 }
 
 // Layer 25: a birthday. `year` is optional for display; the server needs it to know the age
@@ -353,6 +368,11 @@ message Conversation {
   // Which reactions members may put (absent = all). Groups: admins with CHANGE_INFO; broadcasts:
   // owner and admins; server channels: MANAGE_CHANNELS (conversations.setChatReactions).
   optional ChatReactions reactions = 23;
+  // Marks only the server sets (see User.verified): a check mark on our channels and groups, or
+  // «Мошенничество» / «Подделка». Never read them from the encrypted group metadata.
+  bool verified = 24;
+  bool scam = 25;
+  bool fake = 26;
 }
 
 // Layer 11 (single-conversation reads of broadcast channels).
@@ -642,6 +662,12 @@ message MessageRegular {
   // A shared place: `{"location": {"lat", "lng", "accuracy"?, "title"?, "address"?}}` —
   // degrees, `accuracy` in metres («моё местоположение»), `title`/`address` for a place found
   // on the map. The server checks it and keeps only these fields; an edit can't change it.
+  // Layer 26: a contact — `{"contact": {"user_id", "name", "username"?}}`: a Cordice account
+  // (`user_id` as a decimal string), the name the sender saw (1–128 chars) and its @username.
+  // No phone numbers. The server checks the account exists and is visible to the sender, keeps
+  // only these fields and never changes them on edit. Apps show the card from these fields and
+  // refresh name and photo from users.getUser when they can. In E2EE chats the same object
+  // travels inside the payload as `"ct": {"u", "n", "h"?}` (user id, name, username).
   optional string content_json = 6;
   // E2EE conversations: MLS PrivateMessage. Never together with body/media/content.
   optional bytes ciphertext = 7;
@@ -683,9 +709,24 @@ message MessageRegular {
   // big line and a caption — e.g. «Перевод · 25 USDT · Готово». `body` holds the same as text.
   optional BotCard card = 28;
   // E2EE chats: the server's message-franking tag over the sender's commitment and this
-  // envelope (docs/security/e2ee-chats.md §6); a report sends it back with the opening key.
+  // envelope (cordice-docs/security/e2ee-chats.md §6); a report sends it back with the opening key.
   optional bytes franking_commitment = 29;
   optional bytes franking_tag = 30;
+  // E2EE chats: each member's reactions to this message, encrypted (cordice-docs/security/e2ee-chats.md
+  // §3.2). The server knows who set them, never which emoji; `reactions` stays empty there.
+  repeated EncryptedReaction e2ee_reactions = 31;
+}
+
+// One member's reactions to a message of an E2EE chat: an MLS application message whose payload is
+// that member's whole set of emoji on it (an empty set is never stored — the row goes instead).
+message EncryptedReaction {
+  int64 user_id = 1;
+  // Changes with every new set: a device opens each version once and keeps what it read.
+  int64 id = 2;
+  bytes ciphertext = 3;
+  int64 epoch = 4;
+  int64 sender_device_id = 5;
+  int64 updated_at_ms = 6;
 }
 
 message BotCard {
@@ -961,7 +1002,7 @@ message PrivacySettings {
   // Layer 3: «Отметки о прочтении» (default on). Reciprocal: turning it off also hides
   // other people's receipts from you. Absent in account.setPrivacy = unchanged.
   optional bool read_receipts = 7;
-  // Layer 25 (docs/design/settings.md §4.3). UNSPECIFIED in account.setPrivacy = unchanged, so
+  // Layer 25 (cordice-design/docs/settings.md §4.3). UNSPECIFIED in account.setPrivacy = unchanged, so
   // older clients never reset them.
   // «Номер телефона» — who sees my number in my profile (default NOBODY).
   PrivacyAudience show_phone = 8;
@@ -1083,7 +1124,7 @@ message NotifySettings {
   NotifyLevel server_default_level = 9;
   // Layer 6: «Текст сообщения» off — pushes carry the sender, not the text.
   bool hide_preview = 10;
-  // Layer 25: notifications by chat type (docs/design/settings.md §4.6). Absent in
+  // Layer 25: notifications by chat type (cordice-design/docs/settings.md §4.6). Absent in
   // account.updateNotifySettings = unchanged (older clients). A chat's own level (an exception,
   // account.setChatNotify) beats its type; the type beats these global settings.
   // «Личные чаты»: show notifications / show the text.
@@ -1275,7 +1316,7 @@ message StoryRef {
 }
 
 // ---------------------------------------------------------------- layer 12: bots
-// Keyboards of bot messages, in the shape of Telegram's Bot API (see docs/bots.md).
+// Keyboards of bot messages, in the shape of Telegram's Bot API (see cordice-docs/bots.md).
 
 message InlineKeyboard {
   repeated InlineButtonRow rows = 1;

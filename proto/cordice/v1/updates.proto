@@ -72,7 +72,7 @@ message Update {
   }
 }
 
-// Reactions (docs/design/reactions.md §1.8): the new count of my messages in a DM / group with
+// Reactions (cordice-design/docs/reactions.md §1.8): the new count of my messages in a DM / group with
 // unseen reactions of others; `message_id` — the message that changed (absent after a read of all).
 message UpdateUnreadReactions {
   int64 conversation_id = 1;
@@ -80,7 +80,7 @@ message UpdateUnreadReactions {
   optional int64 message_id = 3;
 }
 
-// Calls E2EE (docs/security/calls-e2ee.md): the key of `epoch`, wrapped for my
+// Calls E2EE (cordice-docs/security/calls-e2ee.md): the key of `epoch`, wrapped for my
 // `recipient_pubkey` by `from_user_id` (who must be the key leader I see).
 message UpdateCallKeyShare {
   int64 conversation_id = 1;
