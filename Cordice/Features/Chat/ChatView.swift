@@ -1352,6 +1352,9 @@ struct ChatConversationView: View {
                     store.send(text: "/start")
                     scrollToBottom()
                 }
+            } else if e2ee && app.e2eeNeedsLink {
+                // An encrypted chat on a device its account hasn't confirmed: nothing can be read or sent yet.
+                E2eeLinkBar()
             } else if readOnlyBroadcast {
                 Text("Публикуют только администраторы канала")
                     .font(.cdFootnote)
