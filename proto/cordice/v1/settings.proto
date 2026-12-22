@@ -1,6 +1,6 @@
 // Cordice client API — layer 25: chat folders (`folders.*`) and the chat list's pins and archive
 // (`dialogs.*`). Both are kept on the server, the same on every device; changes come to my other
-// devices as UpdateSettingsChanged (`folders`, `dialogs`). See docs/design/settings.md §4.5.
+// devices as UpdateSettingsChanged (`folders`, `dialogs`). See cordice-design/docs/settings.md §4.5.
 syntax = "proto3";
 
 package cordice.v1;

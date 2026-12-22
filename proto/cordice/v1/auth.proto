@@ -13,7 +13,7 @@ import "cordice/v1/types.proto";
 service AuthService {
   rpc RequestCode(RequestCodeRequest) returns (SentCode);
   // Layer 24: the same code by the next channel of the cascade (`SentCode.next_channel`), once
-  // `SentCode.timeout_sec` has passed (docs/auth-and-regions.md §8.2).
+  // `SentCode.timeout_sec` has passed (cordice-docs/auth-and-regions.md §8.2).
   rpc ResendCode(ResendCodeRequest) returns (SentCode);
   rpc Verify(VerifyRequest) returns (Authorization);
   rpc Register(RegisterRequest) returns (Authorization);
@@ -32,7 +32,7 @@ service AuthService {
   // `auth.importAuthorization`). The token is never put into the URL.
   rpc ImportAuthorization(ImportAuthorizationRequest) returns (AuthorizedConnection);
   // Binds this session to the device's key — a P-256 key made in the hardware store, never exported
-  // (docs/security/e2ee-chats.md §4). From then on connecting and refreshing need the key's proof,
+  // (cordice-docs/security/e2ee-chats.md §4). From then on connecting and refreshing need the key's proof,
   // so copied app files can't continue the session. Once per session.
   rpc BindDeviceKey(BindDeviceKeyRequest) returns (Empty);
   rpc CheckUsername(CheckUsernameRequest) returns (UsernameCheck) {
@@ -81,7 +81,7 @@ message SentCode {
   // E-mail: the letter has no code, only a button to the code page — show «Проверьте почту:
   // откройте письмо и нажмите „Получить код“» with the code field and «Отправить ещё раз».
   bool link_sent = 9;
-  // The region's policy (docs/auth-and-regions.md §5): the consent's age and documents set.
+  // The region's policy (cordice-docs/auth-and-regions.md §5): the consent's age and documents set.
   int32 min_age = 10;
   string legal_variant = 11;
   // Layer 24, the cascade (Telegram's type / next_type / timeout): where this code went — "app"
@@ -113,7 +113,7 @@ message RegisterRequest {
   DeviceInfo device = 4;
   // The version of the Terms, Community Guidelines and Privacy Policy the person accepted
   // with the checkbox (e.g. "2026-11"); required — no account without it — unless it was sent
-  // with `requestCode` already (the new order, docs/auth-and-regions.md §2.5).
+  // with `requestCode` already (the new order, cordice-docs/auth-and-regions.md §2.5).
   string accepted_terms_version = 5;
 }
 
@@ -179,7 +179,7 @@ message AuthorizationSuccess {
   int64 pts = 7;
   // Layer 24, native apps: keep it (up to 20) for RequestCodeRequest.logout_tokens.
   optional string future_auth_token = 8;
-  // This device (E2EE: the MLS leaf is the device; docs/security/e2ee-chats.md §3).
+  // This device (E2EE: the MLS leaf is the device; cordice-docs/security/e2ee-chats.md §3).
   int64 device_id = 9;
 }
 
@@ -339,7 +339,7 @@ service AccountService {
   rpc ConfirmOldIdentity(ConfirmIdentityRequest) returns (IdentityChange);
   rpc ConfirmNewIdentity(ConfirmIdentityRequest) returns (IdentityChange);
 
-  // ---- layer 25: settings like Telegram (docs/design/settings.md) ----
+  // ---- layer 25: settings like Telegram (cordice-design/docs/settings.md) ----
 
   // Replaces both exception lists of one rule (up to 500 people each; one person in one list).
   // Returns all settings with the exceptions.
@@ -657,7 +657,7 @@ service UsersService {
   rpc Search(SearchUsersRequest) returns (UserList) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Several @names (docs/design/multi-usernames.md): every name the owner holds, hidden ones too —
+  // Several @names (cordice-design/docs/multi-usernames.md): every name the owner holds, hidden ones too —
   // mine, or a bot / channel / server I administer (`owner`). There is deliberately no method that
   // GIVES a name: extra names are only bought in the Name Market.
   rpc GetMyUsernames(GetMyUsernamesRequest) returns (OwnedUsernames) {
@@ -747,7 +747,7 @@ message GetUserRequest {
 
 // ---------------------------------------------------------------- bots.*
 // My bots (Bot API, like Telegram's @BotFather). The bot program itself talks HTTP:
-// /api/v1/bot/<token>/<method> in the shape of Telegram's Bot API (docs/bots.md).
+// /api/v1/bot/<token>/<method> in the shape of Telegram's Bot API (cordice-docs/bots.md).
 
 service BotsService {
   rpc CreateBot(CreateBotRequest) returns (CreatedBot);
@@ -1015,7 +1015,7 @@ message LoginTokenInfo {
 
 // ---------------------------------------------------------------- help.*
 
-// Layer 24 (docs/auth-and-regions.md §8.4). Both work without authorization.
+// Layer 24 (cordice-docs/auth-and-regions.md §8.4). Both work without authorization.
 service HelpService {
   // Countries for the phone field (Telegram's help.getCountriesList): masks and lengths from the
   // server's own libphonenumber metadata. Send the last `hash`: an unchanged list answers

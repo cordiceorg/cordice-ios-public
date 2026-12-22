@@ -647,7 +647,7 @@ service VoiceService {
   rpc SetSpeaker(SetSpeakerRequest) returns (VoiceState) {
     option idempotency_level = IDEMPOTENT;
   }
-  // Calls E2EE (docs/security/calls-e2ee.md): my device's ephemeral X25519 public key for
+  // Calls E2EE (cordice-docs/security/calls-e2ee.md): my device's ephemeral X25519 public key for
   // the call I am in (after voice.join). It travels in my VoiceState (`call_pubkey`).
   rpc PublishCallKey(PublishCallKeyRequest) returns (Empty) {
     option idempotency_level = IDEMPOTENT;
@@ -848,7 +848,7 @@ message VoiceToken {
   // (no plaintext fallback).
   bool e2ee_required = 9;
   uint32 e2ee_version = 10;
-  // docs/monetization.md §17, like Discord: the best screen-share quality this account may send
+  // cordice-docs/monetization.md §17, like Discord: the best screen-share quality this account may send
   // here — `720p30` (free), `720p60` / `1080p60` (server boost levels), `source` (Cordice+: up to
   // 4K60). Older clients ignore it and stay at their own default.
   string max_share_quality = 11;

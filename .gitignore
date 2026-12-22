@@ -33,3 +33,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# The E2EE core, made by scripts/fetch-e2ee-core.sh
+Vendor/

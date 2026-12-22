@@ -1,0 +1,6 @@
+# The E2EE core (cordice-crypto/crypto-core) this app links: built by scripts/build-e2ee-core.sh from the commit
+# below, attached to a release of this repository; scripts/fetch-e2ee-core.sh checks the checksum.
+# CordiceKit/Sources/E2ee/CordiceE2ee.swift comes from the same commit.
+rev=629a0942c0c0ed177f4de09a8279709678a68e52
+sha256=7a0f07d6bd520094632fb4ef8ffda3fa4c7f3c1981f5c80c585aa2b8d7ac43da
+url=https://github.com/cordiceorg/cordice-ios-public/releases/download/e2ee-core-629a0942c0c0/cordice-e2ee-core-629a0942c0c0.zip

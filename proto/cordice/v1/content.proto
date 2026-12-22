@@ -1,5 +1,5 @@
 // Cordice client API — `content.*` (layer 21): «18+» spaces and the account's content settings.
-// See docs/security/sensitive-content.md.
+// See cordice-docs/security/sensitive-content.md.
 //
 // Pornography is banned in every public space, «18+» ones included. «18+» is for mature themes
 // (profanity, alcohol, horror, harm reduction, sex education…). Cordice asks for 16+ at sign-up,

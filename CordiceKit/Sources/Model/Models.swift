@@ -541,8 +541,23 @@ public struct ChatMessage: Identifiable, Hashable, Sendable {
                 )
             }
             if m.hasCiphertext && !m.hasBody {
-                isEncrypted = true
-                text = "Зашифрованное сообщение — пока открывается только в веб-версии"
+                // E2EE: the text this device opened (E2eeLookup), or a placeholder until it does.
+                if let p = E2eeLookup.plain?(m.conversationID, m.id) {
+                    text = p.text
+                    isEncrypted = p.unreadable
+                    if !p.unreadable {
+                        if let r = p.replyTo { replyToID = r }
+                        if let fw = p.forward {
+                            forwarded = true
+                            forwardFromName = fw.name
+                            forwardFromUserID = fw.user
+                        }
+                        if let label = E2eeLookup.label(files: p.files, contact: p.contact) { attachment = label }
+                    }
+                } else {
+                    isEncrypted = true
+                    text = E2eeText.encrypted
+                }
             }
             if m.hasMedia {
                 attachment = Self.describe(m.media)

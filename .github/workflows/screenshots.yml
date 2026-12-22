@@ -76,6 +76,9 @@ jobs:
           path: Cordice/Generated
           key: generated-${{ hashFiles('proto/**', 'scripts/gen-proto.sh') }}
 
+      - name: E2EE core
+        run: bash scripts/fetch-e2ee-core.sh
+
       - name: Generate protobuf sources and the Xcode project
         run: |
           if [ "${{ steps.generated.outputs.cache-hit }}" != "true" ]; then bash scripts/gen-proto.sh; fi

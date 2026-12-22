@@ -437,7 +437,16 @@ struct MeLoginScannerView: View {
 
     private func handle(_ text: String) {
         guard !handled else { return }
-        if let token = Self.token(from: text) {
+        if E2eeLinkCode.looksLike(text) {
+            // A new device of mine asks to be confirmed for encrypted chats.
+            handled = true
+            dismiss()
+            onLogin?()
+            Task {
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                app.e2eeGrantCode = text
+            }
+        } else if let token = Self.token(from: text) {
             handled = true
             dismiss()
             onLogin?()

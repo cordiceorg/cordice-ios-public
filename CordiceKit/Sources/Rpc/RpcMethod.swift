@@ -122,6 +122,7 @@ public enum RpcMethod: String, Sendable, CaseIterable {
     case sendMls = "keys.sendMls"
     case fetchMls = "keys.fetchMls"
     case ackMls = "keys.ackMls"
+    case getDevices = "keys.getDevices"
     case getConversations = "conversations.getConversations"
     case getConversation = "conversations.getConversation"
     case createDm = "conversations.createDm"
@@ -346,7 +347,7 @@ public enum RpcMethod: String, Sendable, CaseIterable {
              .getChatBots, .getAttachMenuBots, .getCountriesList, .getNearestCountry, .getContacts,
              .addContact, .deleteContacts, .setFavorite, .getMutualFriends, .getFriendRequests,
              .removeFriend, .contactsBlock, .contactsUnblock, .getBlocked, .getSettings,
-             .confirmAdult, .setSettings, .setAgeRestricted, .getKeyPackageCount, .fetchMls,
+             .confirmAdult, .setSettings, .setAgeRestricted, .getKeyPackageCount, .fetchMls, .getDevices,
              .ackMls, .getConversations, .getConversation, .createDm, .readHistory,
              .setTyping, .setGroupPermissions, .setGroupAdminRights, .restrictGroupMember, .getGroupInvites,
              .revokeGroupInvite, .checkGroupInvite, .getJoinRequests, .resolveJoinRequest, .setChatOptions,

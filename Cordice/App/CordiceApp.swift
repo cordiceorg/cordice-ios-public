@@ -194,6 +194,13 @@ struct RootView: View {
             LoginConfirmSheet(token: item.id)
                 .presentationDetents([.medium])
         }
+        .sheet(item: Binding(
+            get: { app.e2eeGrantCode.map(LoginTokenItem.init) },
+            set: { app.e2eeGrantCode = $0?.id }
+        )) { item in
+            E2eeLinkGrantSheet(code: item.id)
+                .presentationDetents([.medium])
+        }
         .alert(
             "Новый вход — это ты?",
             isPresented: Binding(get: { app.newSession != nil }, set: { if !$0 { app.newSession = nil } }),

@@ -387,6 +387,18 @@ message GetReadersRequest {
 
 message ReaderList {
   repeated User users = 1;
+  // Layer 26: when each of `users` read it (ms, same order); 0 when that reader's «был в сети»
+  // is hidden from me.
+  repeated int64 read_at_ms = 2;
+}
+
+message GetReadDateRequest {
+  int64 conversation_id = 1;
+  int64 message_id = 2;
+}
+
+message ReadDate {
+  int64 read_at_ms = 1;
 }
 
 message ViewPostsRequest {
@@ -426,6 +438,13 @@ message SetTypingRequest {
 service MessagesService {
   // Layer 11: who in a group (≤ 100 members) has read this message (last week's only).
   rpc GetReaders(GetReadersRequest) returns (ReaderList) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Layer 26: when the other person read my message in a DM (TL messages.getOutboxReadDate).
+  // My own messages of the last 7 days only. Errors: NOT_FOUND (not mine, older, or not read
+  // yet), READ_DATE_HIDDEN — read receipts are off on either side, or the reader's «был в сети»
+  // is hidden from me (then «Прочитано» without a time, like Telegram).
+  rpc GetReadDate(GetReadDateRequest) returns (ReadDate) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Layer 11: I saw these broadcast posts (each person counts once).
@@ -593,8 +612,20 @@ message ScheduleMessageRequest {
   optional string content_json = 3;
   optional int64 reply_to_id = 4;
   bool silent = 5;
-  // From 10 seconds to 366 days ahead.
+  // From 10 seconds to 366 days ahead. Ignored with `when_online`.
   int64 send_at_ms = 6;
+  // Layer 26: «Отправить, когда будет в сети» (DMs only): it goes out the moment the other person
+  // comes online (right away when they already are). Telegram-like, it waits as long as it takes;
+  // the author may send it now or delete it from «Отложенные». In E2EE chats it is the only kind of
+  // scheduled message: the sealed message waits (`ciphertext`, `epoch`, `franking_commitment`,
+  // `encrypted_file_ids` as in SendMessageRequest; `body` and `content_json` absent). If the chat's
+  // epoch moves on by more than the receivers keep, the server drops it and «Cordice» tells the
+  // author it was not sent.
+  bool when_online = 7;
+  optional bytes ciphertext = 8;
+  optional int64 epoch = 9;
+  optional bytes franking_commitment = 10;
+  repeated int64 encrypted_file_ids = 11;
 }
 
 message ScheduledMessage {
@@ -604,8 +635,13 @@ message ScheduledMessage {
   optional string content_json = 4;
   optional int64 reply_to_id = 5;
   bool silent = 6;
+  // With `when_online`: 0.
   int64 send_at_ms = 7;
   int64 created_at_ms = 8;
+  // Layer 26: waits for the DM peer to come online.
+  bool when_online = 9;
+  // Layer 26, E2EE chats: the sealed message (its author's apps show the text they kept).
+  optional bytes ciphertext = 10;
 }
 
 message GetScheduledRequest {
@@ -844,8 +880,14 @@ message SendMessageRequest {
   // Layer 20: an album — 2–10 photos and videos in one message (instead of `media`).
   repeated InputMedia album = 13;
   // E2EE chats: the sender's message-franking commitment to the text (32 bytes,
-  // docs/security/e2ee-chats.md §6). The server binds it to the message (`franking_tag`).
+  // cordice-docs/security/e2ee-chats.md §6). The server binds it to the message (`franking_tag`).
   optional bytes franking_commitment = 14;
+  // E2EE chats: the client-side encrypted files the ciphertext carries (≤ 10; their keys,
+  // names and types travel only inside it, cordice-docs/security/e2ee-chats.md §3.1). Each
+  // must be a complete encrypted upload of the sender to this chat that no other message
+  // carries. The server keeps them while the message exists (deleting it for everyone lets
+  // them go) and lets the chat's members download them without a file_reference.
+  repeated int64 encrypted_file_ids = 15;
 }
 
 message EditMessageRequest {
@@ -859,6 +901,9 @@ message EditMessageRequest {
   // the ones it has (by file_id) and new uploads. A photo becomes an album and back.
   repeated InputMedia album = 7;
   bool set_album = 8;
+  // E2EE chats: the commitment of the new text (as in SendMessageRequest); the message's franking
+  // tag is renewed with it. The new ciphertext replaces the old one (cordice-docs/security/e2ee-chats.md §3.2).
+  optional bytes franking_commitment = 9;
 }
 
 enum DeleteScope {
@@ -878,9 +923,15 @@ message DeleteMessageRequest {
 message ReactRequest {
   int64 conversation_id = 1;
   int64 message_id = 2;
+  // Server-side chats only (empty in E2EE chats).
   string emoji = 3;
-  // Remove instead of add.
+  // Remove instead of add. E2EE chats: take back all my reactions to the message.
   bool remove = 4;
+  // E2EE chats: my whole set of reactions to the message from now on, as an MLS application
+  // message (cordice-docs/security/e2ee-chats.md §3.2); it replaces my previous one. The message
+  // comes back to everyone as UpdateEditMessage with its `e2ee_reactions`.
+  optional bytes ciphertext = 5;
+  optional int64 epoch = 6;
 }
 
 // ---------------------------------------------------------------- layer 10: «Ко мне»

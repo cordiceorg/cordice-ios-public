@@ -160,6 +160,8 @@ final class ChatStore {
     }
 
     var myUserID: Int64? { connection.myUserID }
+    /// An end-to-end encrypted chat: the server sees only ciphertext (personal chats and small groups).
+    var isE2ee: Bool { !route.isChannel && chats.chat(route.conversationID)?.e2ee == true }
     var isThread: Bool { threadRootID != nil }
     var summary: ChatSummary? { chats.chat(route.conversationID) }
 
@@ -196,6 +198,7 @@ final class ChatStore {
         let client = connection.client
         do {
             let page = try await client.getHistory(conversationID: route.conversationID, threadRootID: threadRootID, limit: 50)
+            if isE2ee, let e = connection.e2ee { await e.openAll(page.messages) }
             let loaded = page.messages.compactMap { ChatMessage($0) }.filter(belongsHere)
             // Keep messages that arrived live (or were sent) while the page was loading.
             let known = Set(loaded.map(\.id))
@@ -223,6 +226,7 @@ final class ChatStore {
         defer { isLoadingOlder = false }
         do {
             let page = try await connection.client.getHistory(conversationID: route.conversationID, before: oldest.id, threadRootID: threadRootID, limit: 50)
+            if isE2ee, let e = connection.e2ee { await e.openAll(page.messages) }
             let known = Set(messages.map(\.id))
             let older = page.messages.compactMap { ChatMessage($0) }.filter { belongsHere($0) && !known.contains($0.id) }.sorted { $0.id < $1.id }
             messages = older + messages
@@ -489,6 +493,10 @@ final class ChatStore {
     /// The same nonce on a retry lets the server reconcile the push with the answer. Also sends
     /// stickers and GIFs (layer 14: `InputMedia.sticker_id` / `.gif_id`, no upload).
     private func deliver(_ local: ChatMessage) async {
+        if isE2ee {
+            await deliverEncrypted(local)
+            return
+        }
         do {
             var media: Cordice_V1_InputMedia?
             if let sticker = local.sticker {
@@ -512,6 +520,34 @@ final class ChatStore {
             confirm(local: local, with: sent)
         } catch {
             if let i = messages.firstIndex(where: { $0.id == local.id }) { messages[i].delivery = .failed }
+        }
+    }
+
+    /// An encrypted chat: the text (and its reply) sealed on this device; the server gets ciphertext only. Nothing goes
+    /// in the clear: no engine yet, or no keys — the message stays failed with the reason.
+    private func deliverEncrypted(_ local: ChatMessage) async {
+        do {
+            guard let e = connection.e2ee else { throw E2eeNotStarted() }
+            let conversationID = route.conversationID
+            let sealed = try await e.encrypt(conversationID: conversationID, text: local.text, replyTo: local.replyToID.flatMap { $0 > 0 ? $0 : nil })
+            let result = try await connection.client.sendEncrypted(
+                conversationID: conversationID, ciphertext: sealed.ciphertext, epoch: sealed.epoch,
+                frankingCommitment: sealed.commitment, nonce: local.nonce ?? UUID().uuidString, silent: local.silent
+            )
+            if case .regular(let r)? = result.kind {
+                e.keepMine(conversationID: conversationID, message: r.id, payload: sealed.payload, atMs: r.createdAtMs, ciphertext: sealed.ciphertext)
+            }
+            guard var sent = ChatMessage(result) else { return }
+            if sent.reply == nil { sent.reply = local.reply }
+            confirm(local: local, with: sent)
+            // The push may have brought it first, before this device kept the text: show the text.
+            if let i = messages.firstIndex(where: { $0.id == sent.id }) {
+                messages[i].text = sent.text
+                messages[i].isEncrypted = false
+            }
+        } catch {
+            if let i = messages.firstIndex(where: { $0.id == local.id }) { messages[i].delivery = .failed }
+            self.error = (error as? LocalizedError)?.errorDescription ?? userMessage(for: error)
         }
     }
 
@@ -789,6 +825,19 @@ final class ChatStore {
         messages[i].text = text
         messages[i].edited = true
         do {
+            if isE2ee {
+                guard let e = connection.e2ee else { throw E2eeNotStarted() }
+                let conversationID = route.conversationID
+                let sealed = try await e.encryptEdit(conversationID: conversationID, message: message.id, before: e.plainOf(conversationID, message.id), text: text)
+                let result = try await connection.client.editEncrypted(
+                    conversationID: conversationID, messageID: message.id, ciphertext: sealed.ciphertext, epoch: sealed.epoch,
+                    frankingCommitment: sealed.commitment
+                )
+                let at = e.plainOf(conversationID, message.id)?.atMs ?? Int64(message.createdAt.timeIntervalSince1970 * 1000)
+                e.keepMine(conversationID: conversationID, message: message.id, payload: sealed.payload, atMs: at, ciphertext: sealed.ciphertext)
+                if let edited = ChatMessage(result) { replace(edited) }
+                return
+            }
             let result = try await connection.client.editMessage(conversationID: route.conversationID, messageID: message.id, body: text)
             if let edited = ChatMessage(result) { replace(edited) }
         } catch {

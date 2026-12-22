@@ -22,7 +22,9 @@ service KeysService {
   rpc GetDevices(GetDevicesRequest) returns (DeviceList) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Queues Welcome/Commit/Proposal messages for devices of an E2EE conversation.
+  // Queues one Welcome/Commit/Proposal for devices of an E2EE conversation, or a Link message for
+  // another device of the caller's own account (conversation_id 0). The payload is shared: every
+  // listed device gets the same bytes.
   rpc SendMls(SendMlsRequest) returns (Empty);
   // Handshake messages queued for the calling device.
   rpc FetchMls(FetchMlsRequest) returns (MlsMessageList) {
@@ -35,7 +37,8 @@ service KeysService {
 }
 
 message KeyPackage {
-  // MLS cipher suite id (1 = MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519).
+  // MLS cipher suite id. Only 0x0052 (MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44,
+  // draft-ietf-mls-pq-ciphersuites) is accepted: post-quantum key exchange and signatures.
   int32 cipher_suite = 1;
   bytes data = 2;
 }
@@ -78,17 +81,19 @@ message ClaimedKeyPackages {
   repeated ClaimedKeyPackage key_packages = 2;
 }
 
-message MlsEnvelope {
-  int64 device_id = 1;
-  // ≤ 256 KiB.
-  bytes payload = 2;
-}
-
 message SendMlsRequest {
+  // 0 for MLS_KIND_LINK.
   int64 conversation_id = 1;
   MlsKind kind = 2;
   optional int64 epoch = 3;
-  repeated MlsEnvelope messages = 4;
+  // Was one copy of the payload per device. A Welcome or Commit is the same bytes for every
+  // recipient, and a post-quantum one costs about 10 KB per device in the group.
+  reserved 4;
+  reserved "messages";
+  // ≤ 8 MiB. Every device in `device_ids` gets these same bytes; the server stores them once.
+  bytes payload = 5;
+  // 1–1000 distinct devices (1–4 for MLS_KIND_LINK).
+  repeated int64 device_ids = 6;
 }
 
 message FetchMlsRequest {

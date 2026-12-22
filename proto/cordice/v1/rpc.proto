@@ -2,7 +2,7 @@
 //
 // One WebSocket (`wss://gw.cordice.org/rpc`, subprotocol `cordice.rpc.v1`), binary
 // frames only; every WebSocket message is exactly one serialized `RpcFrame`.
-// See server/docs/rpc.md for the full protocol description.
+// See cordice-server/docs/rpc.md for the full protocol description.
 syntax = "proto3";
 
 package cordice.v1;
@@ -69,7 +69,7 @@ enum SchemaLayer {
   // MessageRegular.story_reply). The story updates are ephemeral and not pushed to
   // layer ≤ 10 connections.
   SCHEMA_LAYER_11 = 11;
-  // Bots like Telegram's (docs/bots.md): keyboards (MessageRegular.inline_keyboard,
+  // Bots like Telegram's (cordice-docs/bots.md): keyboards (MessageRegular.inline_keyboard,
   // BotKeyboard, UpdateBotKeyboard), button presses (bots.pressButton), bot profiles,
   // commands and the menu button (bots.getBotInfo / getChatBots / editBot), Mini Apps
   // (bots.requestWebView / sendWebViewData, MessageRegular.via_bot_id).
@@ -121,7 +121,7 @@ enum SchemaLayer {
   // EditMessageRequest.album + set_album (remove, add, reorder), ForwardMessagesRequest.album_index
   // (one photo of an album). A reply to one photo, or to an area of it: `photo_quote` in content_json.
   SCHEMA_LAYER_20 = 20;
-  // Sensitive content (docs/security/sensitive-content.md): Restriction on MessageRegular /
+  // Sensitive content (cordice-docs/security/sensitive-content.md): Restriction on MessageRegular /
   // Conversation / Server / User / Story (withheld or `sensitive`), MessageMedia.spoiler and
   // InputMedia.spoiler, «18+» spaces (Server / Channel / Conversation / ServerPreview
   // .age_restricted, content.setAgeRestricted) with «мне есть 18» (content.getSettings /
@@ -129,23 +129,23 @@ enum SchemaLayer {
   // reports about porn and unlabelled sensitive media and about a whole chat
   // (ReportTargetConversation).
   SCHEMA_LAYER_21 = 21;
-  // Media like Telegram (docs/media-worker.md): Photo.sizes (m/x/y progressive/w made at upload),
+  // Media like Telegram (cordice-docs/media-worker.md): Photo.sizes (m/x/y progressive/w made at upload),
   // Document.thumbs / qualities / streamable, InputMedia.thumb + supports_streaming,
   // GetFileRequest.variant, UpdateFileVariants.
   SCHEMA_LAYER_22 = 22;
-  // Layer 23 — the app platform, stage 1 (docs/platform.md, apps.proto): apps.* — the developer portal
+  // Layer 23 — the app platform, stage 1 (cordice-docs/platform.md, apps.proto): apps.* — the developer portal
   // (createApp / getMyApps / getApp / updateApp / resetAppToken / deleteApp / testAppEvents)
   // and installs (getInstallPreview / installApp / uninstallApp / getPlaceApps); a server install
   // gives the app a managed role (Role.managed_app_id). Apps themselves use REST `/api/v2`.
   SCHEMA_LAYER_23 = 23;
-  // Layer 24 — sign-in like Telegram (docs/auth-and-regions.md §8): the code cascade
+  // Layer 24 — sign-in like Telegram (cordice-docs/auth-and-regions.md §8): the code cascade
   // (SentCode.delivered_via / next_channel / timeout_sec, auth.resendCode), future auth tokens
   // (RequestCodeRequest.logout_tokens, SentCode.authorization, AuthorizationSuccess /
   // LoggedOut.future_auth_token), help.getCountriesList / getNearestCountry, unconfirmed sessions
   // (Session.unconfirmed, UpdateNewSession.unconfirmed, account.confirmSession, SESSION_UNCONFIRMED),
   // account.invalidateSignInCodes, account.resetTwoFactor / declineTwoFactorReset.
   SCHEMA_LAYER_24 = 24;
-  // Layer 25 — settings like Telegram (docs/design/settings.md §6a): privacy rules show_phone /
+  // Layer 25 — settings like Telegram (cordice-design/docs/settings.md §6a): privacy rules show_phone /
   // profile_photo / about / forwards / voice_messages / messages / birthday with exceptions
   // (PrivacySettings 8–15, account.setPrivacyExceptions, PRIVACY_VOICE), User.phone / birthday,
   // MessageForwardHeader.from_name; notifications by chat type (NotifySettings 11–16,
@@ -156,6 +156,11 @@ enum SchemaLayer {
   // account.getAccountTtl / setAccountTtl; account.setLanguage (Me.lang_code);
   // UpdateSettingsChanged (ephemeral, not pushed to layer ≤ 24).
   SCHEMA_LAYER_25 = 25;
+  // Layer 26 — like Telegram: a contact in a message (MessageRegular.content_json `contact`, and the
+  // same object inside E2EE payloads), the time my DM message was read (messages.getReadDate,
+  // ReaderList.read_at_ms) and «Отправить, когда будет в сети» (ScheduleMessageRequest.when_online,
+  // E2EE chats included).
+  SCHEMA_LAYER_26 = 26;
 }
 
 // Compression codecs for `Compressed` (TL `gzip_packed`).

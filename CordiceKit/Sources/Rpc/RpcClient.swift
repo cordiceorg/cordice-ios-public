@@ -24,6 +24,8 @@ public actor RpcClient {
     public private(set) var config: Cordice_V1_ConnectionConfig?
     public private(set) var credentials: Credentials?
     public private(set) var isAuthorized = false
+    /// This device (E2EE: the MLS leaf is the device), from the sign-in or `importAuthorization`.
+    public private(set) var deviceID: Int64?
 
     /// The RPC endpoint (its host also serves REST uploads: avatars, group photos).
     public nonisolated var url: URL { options.url }
@@ -317,6 +319,7 @@ public actor RpcClient {
         if switchedUser { resetTrackers() }
         sink.yield(.credentials(credentials))
         if s.hasFutureAuthToken { sink.yield(.futureAuthToken(s.futureAuthToken)) }
+        if s.deviceID != 0 { deviceID = s.deviceID }
         onAuthorized(user: s.user, pts: s.pts)
     }
 
@@ -333,6 +336,7 @@ public actor RpcClient {
     /// Logout or a lost session: forget tokens and every pts sequence.
     private func dropSession() {
         isAuthorized = false
+        deviceID = nil
         credentials = nil
         resetTrackers()
         sink.yield(.credentials(nil))
@@ -350,6 +354,7 @@ public actor RpcClient {
             var request = Cordice_V1_ImportAuthorizationRequest()
             request.accessToken = creds.accessToken
             let result = try await internalCall(.importAuthorization, request, as: Cordice_V1_AuthorizedConnection.self)
+            if result.deviceID != 0 { deviceID = result.deviceID }
             onAuthorized(user: result.user, pts: result.pts)
         } catch let error as RpcError where error.isAuthFailure {
             try await refreshSession()

@@ -8,6 +8,8 @@ final class Connection {
     private(set) var client: RpcClient
     var myUserID: Int64?
     var myUsername: String?
+    /// End-to-end encryption of personal chats and small groups, once this device's MLS state is up (AppModel).
+    var e2ee: E2ee?
 
     init(credentials: Credentials?) {
         client = Self.makeClient(credentials: credentials)

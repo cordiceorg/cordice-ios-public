@@ -25,7 +25,7 @@
 // and a still preview, keeps them in the public store and adds the clip to my saved ones.
 // A GIF someone sent me is saved with gifs.save (MessageMediaGif.gif.id).
 //
-// Гифотека (docs/gif-service): a separate GIF catalog with its own rules; this server is its
+// Гифотека (cordice-docs/gif-service): a separate GIF catalog with its own rules; this server is its
 // client and passes nothing about who searches. gifs.getCatalog says whether it is connected
 // (empty: show only «Мои GIF»). The GIF tab: empty search → my saved GIFs, then gifs.search
 // with an empty query (trending); typing → gifs.search. Sending a catalog GIF: gifs.import

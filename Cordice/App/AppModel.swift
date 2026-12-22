@@ -185,6 +185,10 @@ final class AppModel {
     private(set) var connectionState: ConnectionState = .idle
     /// A banner for problems the user should know about (session ended, update needed).
     var notice: String?
+    /// E2EE: this device waits for another device of the account to confirm it (the chats say so).
+    var e2eeNeedsLink = false
+    /// A link code scanned on this (old) device: «Это вы на этом устройстве?».
+    var e2eeGrantCode: String?
     var toast: Toast?
     var appearance: AppearancePreference = AppSettings.appearance {
         didSet { AppSettings.appearance = appearance }
@@ -369,8 +373,53 @@ final class AppModel {
         users.remember(user)
     }
 
+    /// End-to-end encryption on this device: the engine for who I am now (made once per account and device, started
+    /// on every connect — it catches up on handshakes that waited).
+    private func startE2ee() {
+        let client = connection.client
+        Task { @MainActor [weak self] in
+            guard let self, let me = self.connection.myUserID, let device = await client.deviceID, self.connection.client === client else { return }
+            #if DEBUG
+            if DemoMode.isOn { return }
+            #endif
+            let engine: E2ee
+            if let cur = self.connection.e2ee, cur.userID == me, cur.deviceID == device {
+                engine = cur
+            } else {
+                engine = E2ee(api: client, vault: E2eeVaultStore(userID: me), userID: me, deviceID: device)
+                engine.onOpened = { conv, _, _ in
+                    Task { @MainActor [weak self] in await self?.e2eeOpened(conv) }
+                }
+                engine.onLinkState = { waiting in
+                    Task { @MainActor [weak self] in self?.e2eeNeedsLink = waiting }
+                }
+                engine.onLinked = {
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        for store in self.openChats.values.flatMap(\.values) { await store.reloadLatest() }
+                    }
+                }
+                self.connection.e2ee = engine
+                E2eeLookup.plain = { [weak engine] conv, msg in engine?.plainOf(conv, msg) }
+            }
+            do {
+                try await engine.start()
+            } catch {
+                NSLog("cordice e2ee: start failed: %@", String(describing: error))
+            }
+            self.e2eeNeedsLink = engine.needsLink
+        }
+    }
+
+    /// A message held back until its chat's keys came: the open chat reads it again, the list too.
+    private func e2eeOpened(_ conversationID: Int64) async {
+        for store in (openChats[conversationID] ?? [:]).values { await store.reloadLatest() }
+        await chats.reload()
+    }
+
     /// Every (re)connect: lists, then push registration.
     private func onAuthorized() {
+        startE2ee()
         if !chats.loaded { Task { await chats.reload() } }
         Task { await servers.reload() }
         Task { await folders.load() }
@@ -423,6 +472,34 @@ final class AppModel {
     }
 
     private func route(_ update: Cordice_V1_Update, meta: UpdateMeta) {
+        // E2EE: handshakes wait for this device; an encrypted message is opened before anything maps it.
+        if case .mlsMessage? = update.kind, let e = connection.e2ee {
+            Task { await e.sync() }
+        }
+        if let e = connection.e2ee, let wire = Self.encryptedMessage(update), e.needsOpening(wire) {
+            Task { @MainActor [weak self] in
+                await e.openAll([wire], skipMine: true)
+                guard let self, self.connection.e2ee === e else { return }
+                self.dispatch(update, meta: meta)
+            }
+            return
+        }
+        dispatch(update, meta: meta)
+    }
+
+    /// The encrypted message a new-message or edit update carries, if any.
+    private static func encryptedMessage(_ update: Cordice_V1_Update) -> Cordice_V1_Message? {
+        let m: Cordice_V1_Message
+        switch update.kind {
+        case .newMessage(let u)?: m = u.message
+        case .editMessage(let u)?: m = u.message
+        default: return nil
+        }
+        guard case .regular(let r)? = m.kind, r.hasCiphertext, !r.hasBody else { return nil }
+        return m
+    }
+
+    private func dispatch(_ update: Cordice_V1_Update, meta: UpdateMeta) {
         users.apply(update)
         chats.apply(update, meta: meta)
         servers.apply(update, meta: meta)
@@ -696,6 +773,12 @@ final class AppModel {
     private func finishSignOut() {
         guard phase == .signedIn else { return }
         phase = .signedOut
+        // Nothing decrypted stays: the MLS state, the opened messages and their key go.
+        connection.e2ee?.wipe()
+        connection.e2ee = nil
+        E2eeLookup.plain = nil
+        e2eeNeedsLink = false
+        e2eeGrantCode = nil
         me = nil
         meUser = nil
         AppSettings.cachedMe = nil
