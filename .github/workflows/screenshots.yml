@@ -24,6 +24,25 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The history: each file gets the time of its last commit (below).
+          fetch-depth: 0
+
+      # A fresh checkout stamps every file "now", and Xcode would rebuild all of it on top of the
+      # cached DerivedData. With the commit times only the files a commit touched are newer.
+      - name: File times from git
+        run: |
+          git log --format='@%ct' --name-only | python3 -c '
+          import os, sys
+          seen, t = set(), None
+          for line in sys.stdin:
+              line = line.rstrip("\n")
+              if line.startswith("@"):
+                  t = int(line[1:])
+              elif line and line not in seen:
+                  seen.add(line)
+                  if os.path.exists(line):
+                      os.utime(line, (t, t))
+          '
 
       # Release binaries, not Homebrew: brew takes half an hour on the Intel image.
       - name: Tools (protoc, XcodeGen)
@@ -50,9 +69,16 @@ jobs:
           path: .tools
           key: protoc-gen-swift-${{ runner.os }}-${{ hashFiles('scripts/gen-proto.sh') }}
 
+      # The generated Swift only changes with the schema (and keeps its times, so no rebuild).
+      - uses: actions/cache@v6
+        id: generated
+        with:
+          path: Cordice/Generated
+          key: generated-${{ hashFiles('proto/**', 'scripts/gen-proto.sh') }}
+
       - name: Generate protobuf sources and the Xcode project
         run: |
-          bash scripts/gen-proto.sh
+          if [ "${{ steps.generated.outputs.cache-hit }}" != "true" ]; then bash scripts/gen-proto.sh; fi
           xcodegen generate
 
       - name: Simulator
@@ -63,12 +89,24 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices | grep "$udid"
 
+      # Packages and the build of the last run (DerivedData): unchanged files are not compiled again.
+      - uses: actions/cache/restore@v6
+        id: derived
+        with:
+          path: build
+          key: derived-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          restore-keys: |
+            derived-${{ hashFiles('project.yml') }}-
+            derived-
+
       - name: Resolve packages
         run: xcodebuild -resolvePackageDependencies -project Cordice.xcodeproj -scheme Cordice -derivedDataPath build
 
       - name: Build (Debug, simulator)
         run: |
           set -o pipefail
+          # Trust the restored DerivedData instead of validating every file of it again.
+          defaults write com.apple.dt.XCBuild IgnoreFileValidation -bool YES
           xcodebuild build \
             -project Cordice.xcodeproj \
             -scheme Cordice \
@@ -77,16 +115,52 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
-            SWIFT_COMPILATION_MODE=wholemodule \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
             | tee build.log | grep -E "error:|warning: .*Demo|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
+
+      - uses: actions/cache/save@v6
+        if: steps.derived.outputs.cache-hit != 'true'
+        with:
+          path: build
+          key: derived-${{ hashFiles('project.yml') }}-${{ github.sha }}
 
       - name: Build errors
         if: failure()
         run: grep -E "error:" build.log | sort -u | head -300
 
+      # Light and dark at once, on the simulator above and a twin of it.
       - name: Screenshots
-        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/Cordice.app "${{ steps.sim.outputs.udid }}" screens
+        run: |
+          udid="${{ steps.sim.outputs.udid }}"
+          xcrun simctl shutdown "$udid" 2>/dev/null || true
+          twin="$(xcrun simctl clone "$udid" "Screens dark")"
+          app=build/Build/Products/Debug-iphonesimulator/Cordice.app
+          APPEARANCES=light scripts/screenshots.sh "$app" "$udid" screens > light.log 2>&1 &
+          APPEARANCES=dark scripts/screenshots.sh "$app" "$twin" screens > dark.log 2>&1 &
+          ok=0
+          for job in $(jobs -p); do wait "$job" || ok=1; done
+          cat light.log dark.log
+          exit $ok
+
+      # Small JPEGs next to the full PNGs: a few MB to look through instead of ~170.
+      - name: Previews
+        if: always()
+        run: |
+          for f in screens/light/*.png screens/dark/*.png; do
+            [ -f "$f" ] || continue
+            d="previews/$(basename "$(dirname "$f")")"; mkdir -p "$d"
+            sips -Z 900 -s format jpeg -s formatOptions 70 "$f" --out "$d/$(basename "${f%.png}").jpg" >/dev/null
+          done
+          du -sh previews || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: previews
+          path: previews
+          if-no-files-found: ignore
 
       - name: Crash reports
         if: always()

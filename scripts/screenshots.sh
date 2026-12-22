@@ -8,7 +8,10 @@ app="$1"
 udid="$2"
 out="$3"
 bundle="org.cordice.app"
-wait_s="${SCREEN_WAIT:-4}"
+# The screen is taken once two shots in a row match (at least min_s, at most max_s seconds).
+min_s="${SCREEN_MIN:-2}"
+max_s="${SCREEN_MAX:-7}"
+appearances="${APPEARANCES:-light dark}"
 list="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/screens.txt"
 
 xcrun simctl boot "$udid" 2>/dev/null || true
@@ -17,7 +20,22 @@ xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiBa
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 xcrun simctl install "$udid" "$app"
 
-for appearance in light dark; do
+# Waits for the screen to settle, then keeps the shot in $1.
+settle() {
+  local shot="$1" prev="$1.prev" waited="$min_s"
+  sleep "$min_s"
+  xcrun simctl io "$udid" screenshot --type=png "$prev" >/dev/null
+  while :; do
+    sleep 1
+    waited=$((waited + 1))
+    xcrun simctl io "$udid" screenshot --type=png "$shot" >/dev/null
+    if cmp -s "$shot" "$prev" || [ "$waited" -ge "$max_s" ]; then break; fi
+    mv "$shot" "$prev"
+  done
+  rm -f "$prev"
+}
+
+for appearance in $appearances; do
   xcrun simctl ui "$udid" appearance "$appearance"
   mkdir -p "$out/$appearance"
   while IFS='|' read -r name args; do
@@ -28,11 +46,10 @@ for appearance in light dark; do
       echo "::warning::$name: the app did not start"
       continue
     fi
-    sleep "$wait_s"
+    settle "$out/$appearance/$name.png"
     if ! xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q "UIKitApplication:$bundle"; then
       echo "::warning::$name ($appearance): the app quit (crash?)"
     fi
-    xcrun simctl io "$udid" screenshot --type=png "$out/$appearance/$name.png" >/dev/null
     echo "$appearance/$name"
   done < "$list"
 done
