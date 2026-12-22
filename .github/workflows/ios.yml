@@ -1,10 +1,20 @@
-# iOS app: generates the protobuf sources, the Xcode project (XcodeGen), runs the
+# iOS app: generates the protobuf sources, links the E2EE core, generates the Xcode project (XcodeGen), runs the
 # CordiceKit unit tests on a simulator and builds the app for the simulator (unsigned).
 # Device builds are signed locally with your Apple Developer team — see README.md.
 name: iOS
 
 on:
-  # A macOS run takes about 45 minutes: by hand or on a release tag only, not on every push.
+  # The unit tests: on pull requests that touch the data layer, the tests or the E2EE core.
+  pull_request:
+    paths:
+      - "CordiceKit/**"
+      - "CordiceKitTests/**"
+      - "E2EE_CORE"
+      - "project.yml"
+      - "proto/**"
+      - "scripts/fetch-e2ee-core.sh"
+      - "scripts/gen-proto.sh"
+      - ".github/workflows/ios.yml"
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -17,17 +27,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    # The app targets iOS 26 (Liquid Glass): it needs Xcode 26, which macos-15 does not have by default.
-    runs-on: macos-26
-    timeout-minutes: 45
+  test:
+    # The arm64 macOS runners often do not pick jobs up at all; the Intel image carries Xcode 26 too.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # Release binaries, not Homebrew: brew takes half an hour on the Intel image.
       - name: Tools (protoc, XcodeGen)
+        env:
+          PROTOC: "29.3"
+          XCODEGEN: "2.49.1"
         run: |
-          brew install protobuf xcodegen
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC/protoc-$PROTOC-osx-universal_binary.zip"
+          unzip -q /tmp/protoc.zip -d "$RUNNER_TEMP/protoc"
+          ln -s "$RUNNER_TEMP/protoc/bin/protoc" "$RUNNER_TEMP/bin/protoc"
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          unzip -q /tmp/xcodegen.zip -d "$RUNNER_TEMP"
+          ln -s "$RUNNER_TEMP/xcodegen/bin/xcodegen" "$RUNNER_TEMP/bin/xcodegen"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
 
@@ -37,11 +59,13 @@ jobs:
           path: .tools
           key: protoc-gen-swift-${{ runner.os }}-${{ hashFiles('scripts/gen-proto.sh') }}
 
-      - name: Generate protobuf sources
-        run: scripts/gen-proto.sh
+      - name: E2EE core
+        run: bash scripts/fetch-e2ee-core.sh
 
-      - name: Generate Xcode project
-        run: xcodegen generate
+      - name: Generate protobuf sources and the Xcode project
+        run: |
+          bash scripts/gen-proto.sh
+          xcodegen generate
 
       - name: Resolve packages
         run: xcodebuild -resolvePackageDependencies -project Cordice.xcodeproj -scheme Cordice
@@ -57,14 +81,12 @@ jobs:
             -scheme Cordice \
             -destination "id=$udid" \
             -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            | tee test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" test.log
 
-      - name: Build app (simulator)
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project Cordice.xcodeproj \
-            -scheme Cordice \
-            -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO
+      - name: Errors
+        if: failure()
+        run: grep -E "error:|failed" test.log | sort -u | head -300

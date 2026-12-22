@@ -73,6 +73,11 @@ targets:
     dependencies:
       - package: SwiftProtobuf
         product: SwiftProtobuf
+      # The E2EE core (MLS, cordice-crypto), a static library: scripts/fetch-e2ee-core.sh makes it.
+      - framework: Vendor/CordiceE2eeFFI.xcframework
+        embed: false
+      # Its randomness (getrandom → SecRandomCopyBytes).
+      - sdk: Security.framework
     settings:
       base:
         DYLIB_INSTALL_NAME_BASE: "@rpath"
