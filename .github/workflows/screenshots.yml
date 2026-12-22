@@ -17,8 +17,13 @@ concurrency:
 
 jobs:
   screens:
-    # The arm64 macOS runners often do not pick jobs up at all; the Intel image carries Xcode 26 too.
-    runs-on: macos-15-intel
+    # The same run on every macOS image with Xcode 26, Intel and Apple silicon: whichever is
+    # picked up first and finishes first wins (the arm64 queue was often stuck).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15, macos-26, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -67,7 +72,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .tools
-          key: protoc-gen-swift-${{ runner.os }}-${{ hashFiles('scripts/gen-proto.sh') }}
+          key: protoc-gen-swift-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/gen-proto.sh') }}
 
       # The generated Swift only changes with the schema (and keeps its times, so no rebuild).
       - uses: actions/cache@v6
@@ -94,10 +99,10 @@ jobs:
         id: derived
         with:
           path: build
-          key: derived-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          key: derived-${{ runner.arch }}-${{ hashFiles('project.yml') }}-${{ github.sha }}
           restore-keys: |
-            derived-${{ hashFiles('project.yml') }}-
-            derived-
+            derived-${{ runner.arch }}-${{ hashFiles('project.yml') }}-
+            derived-${{ runner.arch }}-
 
       - name: Resolve packages
         run: xcodebuild -resolvePackageDependencies -project Cordice.xcodeproj -scheme Cordice -derivedDataPath build
@@ -124,7 +129,7 @@ jobs:
         if: steps.derived.outputs.cache-hit != 'true'
         with:
           path: build
-          key: derived-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          key: derived-${{ runner.arch }}-${{ hashFiles('project.yml') }}-${{ github.sha }}
 
       - name: Build errors
         if: failure()
@@ -158,7 +163,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: previews
+          name: previews-${{ matrix.os }}
           path: previews
           if-no-files-found: ignore
 
@@ -172,6 +177,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.os }}
           path: screens
           if-no-files-found: warn
