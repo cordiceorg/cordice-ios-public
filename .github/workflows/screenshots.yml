@@ -155,7 +155,7 @@ jobs:
           done
           du -sh previews || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: previews
@@ -169,7 +169,7 @@ jobs:
           find ~/Library/Logs/DiagnosticReports -name "Cordice*" -mmin -90 -exec cp {} screens/crashes/ \; 2>/dev/null || true
           ls screens/crashes
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screens
