@@ -567,6 +567,9 @@ struct ChatConversationView: View {
         .background { ChatSwipeBackEnabler(fullScreen: !recording && !selecting && !roundRecorder.active).frame(width: 0, height: 0) }
         .task { await store.loadInitial() }
         .task { await store.loadImportant() }
+        #if DEBUG
+        .task(id: store.loadedOnce) { if store.loadedOnce { demoChatState() } }
+        #endif
         .onChange(of: app.chats.importantTicks[route.conversationID]) { _, _ in Task { await store.refreshImportant() } }
         .onAppear {
             visible = true
@@ -1595,6 +1598,35 @@ struct ChatConversationView: View {
             }
         }
     }
+
+    #if DEBUG
+    /// Demo mode (screenshots): `-demoChat <state>` opens that state of the chat once it has loaded.
+    private func demoChatState() {
+        guard DemoMode.isOn, let state = UserDefaults.standard.string(forKey: "demoChat") else { return }
+        let list = store.visibleMessages.filter { !$0.isService }
+        guard let last = list.last else { return }
+        let mine = list.last { $0.authorID == DemoData.meID } ?? last
+        let theirs = list.last { $0.authorID != DemoData.meID } ?? last
+        switch state {
+        case "reply": store.replyTo = theirs
+        case "edit": store.editing = mine
+        case "select":
+            selecting = true
+            selected = Set(list.suffix(3).map(\.id))
+        case "search":
+            searching = true
+            query = "завтра"
+        case "poll": sheet = .poll
+        case "schedule": sheet = .schedule
+        case "scheduled": sheet = .scheduled
+        case "pins": sheet = .pins
+        case "forward": sheet = .forward([theirs.id])
+        case "react": sheet = .reactionPicker(theirs)
+        case "reminder": sheet = .reminder(theirs)
+        default: break
+        }
+    }
+    #endif
 
     // MARK: Sheets
 

@@ -22,6 +22,8 @@ final class DemoTransport: RpcTransport, @unchecked Sendable {
     }
 
     func send(_ data: Data) {
+        // `-demoOffline YES`: the connection opens and nothing ever answers («Подключение…»).
+        if UserDefaults.standard.bool(forKey: "demoOffline") { return }
         guard let frame = try? FrameCodec.decode(data) else { return }
         var out: [Cordice_V1_RpcFrame] = []
         for item in FrameCodec.items(frame) {
@@ -82,6 +84,9 @@ final class DemoData: @unchecked Sendable {
         return (try? message.serializedBytes() as Data) ?? Data()
     }
 
+    /// `-demoEmpty YES`: a new account — no chats, contacts or calls yet.
+    private var empty: Bool { UserDefaults.standard.bool(forKey: "demoEmpty") }
+
     private func respond(method: String, payload: Data) -> (any SwiftProtobuf.Message)? {
         switch RpcMethod(rawValue: method) {
         case .initConnection?:
@@ -118,6 +123,7 @@ final class DemoData: @unchecked Sendable {
             return users[r?.userID ?? 0] ?? me
         case .getConversations?:
             var list = Cordice_V1_ConversationList()
+            if empty { list.users = [me]; return list }
             list.conversations = conversations
             list.messages = conversations.compactMap { c in history[c.id]?.last }
             list.users = Array(users.values)
@@ -135,6 +141,7 @@ final class DemoData: @unchecked Sendable {
             return page
         case .getContacts?:
             var list = Cordice_V1_ContactList()
+            if empty { return list }
             list.contacts = contactIDs.compactMap { id in
                 guard let user = users[id] else { return nil }
                 var c = Cordice_V1_Contact()
@@ -146,7 +153,7 @@ final class DemoData: @unchecked Sendable {
             }
             return list
         case .callsGetHistory?:
-            return callHistory()
+            return empty ? Cordice_V1_CallHistory() : callHistory()
         case .getSessions?:
             return sessions()
         case .getPrivacy?:

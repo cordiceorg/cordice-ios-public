@@ -149,3 +149,16 @@ final class AppUpdates {
         UIApplication.shared.open(url)
     }
 }
+
+#if DEBUG
+extension AppUpdates {
+    /// Demo mode (screenshots): «Обновите приложение» (required) or «Доступна версия …».
+    func demo(required: Bool) {
+        let json = """
+        {"status": "\(required ? "required" : "recommended")", "latest": {"version": "0.3.0", "name": "Cordice 0.3", "notes": "Звонки стали стабильнее, новый вход по QR-коду."}, "remind_hours": 24, "recheck_hours": 6}
+        """
+        verdict = try? Self.decoder.decode(Verdict.self, from: Data(json.utf8))
+        prompt = !required
+    }
+}
+#endif

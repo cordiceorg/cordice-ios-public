@@ -1086,3 +1086,10 @@ final class CallManager {
         return fallback
     }
 }
+
+#if DEBUG
+extension CallManager {
+    /// Demo mode (screenshots): a call screen without a media server.
+    func demoPhase(_ p: CallsPhase) { phase = p }
+}
+#endif

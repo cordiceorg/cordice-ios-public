@@ -61,3 +61,42 @@ settings-licenses|-demoTab me -demoRoute settings:licenses
 settings-permissions|-demoTab me -demoRoute settings:permissions
 settings-help|-demoTab me -demoRoute settings:help
 settings-delete|-demoTab me -demoRoute settings:delete
+# More chats
+chat-dm-2|-demoTab chats -demoRoute chat:2
+chat-dm-4|-demoTab chats -demoRoute chat:4
+chat-dm-6|-demoTab chats -demoRoute chat:6
+thread|-demoTab chats -demoRoute chat:3,thread:3/3002
+contact-profile|-demoTab contacts -demoRoute user:1003
+# A chat in a state
+chat-reply|-demoTab chats -demoRoute chat:1 -demoChat reply
+chat-edit|-demoTab chats -demoRoute chat:1 -demoChat edit
+chat-select|-demoTab chats -demoRoute chat:1 -demoChat select
+chat-search|-demoTab chats -demoRoute chat:1 -demoChat search
+chat-poll|-demoTab chats -demoRoute chat:3 -demoChat poll
+chat-schedule|-demoTab chats -demoRoute chat:1 -demoChat schedule
+chat-scheduled|-demoTab chats -demoRoute chat:1 -demoChat scheduled
+chat-pins|-demoTab chats -demoRoute chat:1 -demoChat pins
+chat-forward|-demoTab chats -demoRoute chat:1 -demoChat forward
+chat-react|-demoTab chats -demoRoute chat:1 -demoChat react
+chat-reminder|-demoTab chats -demoRoute chat:1 -demoChat reminder
+# Calls
+call-incoming|-demoTab chats -demoOverlay callIncoming
+call-active|-demoTab chats -demoOverlay callActive
+call-video|-demoTab chats -demoOverlay callVideo
+call-ringing|-demoTab chats -demoOverlay callRinging
+call-group|-demoTab chats -demoOverlay callGroup
+# Over everything
+alert-new-session|-demoTab chats -demoOverlay newSession
+login-confirm|-demoTab chats -demoOverlay loginToken
+invite|-demoTab chats -demoOverlay invite
+terms|-demoTab chats -demoOverlay terms
+age-gate|-demoTab chats -demoOverlay ageGate
+age-gate-hidden|-demoTab chats -demoOverlay ageGateHidden
+update-required|-demoTab chats -demoOverlay updateRequired
+update-recommended|-demoTab chats -demoOverlay updateRecommended
+story-viewer|-demoTab chats -demoOverlay storyViewer
+# Empty and offline
+chats-empty|-demoTab chats -demoEmpty YES
+contacts-empty|-demoTab contacts -demoEmpty YES
+calls-empty|-demoTab calls -demoEmpty YES
+chats-offline|-demoTab chats -demoOffline YES
