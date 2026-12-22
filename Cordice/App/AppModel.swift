@@ -47,7 +47,9 @@ enum MainTab: String, Hashable, CaseIterable {
         for name in saved {
             if let t = MainTab(rawValue: name), !known.contains(t) { known.append(t) }
         }
-        return known + allCases.filter { !known.contains($0) }
+        let tabs = known + allCases.filter { !known.contains($0) }
+        // The launch build has no «Звонки» tab (one-to-one calls start from the chat).
+        return Launch.mvp ? tabs.filter { $0 != .calls } : tabs
     }
 }
 
