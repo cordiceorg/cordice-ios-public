@@ -95,6 +95,7 @@ final class ChatStore {
     private(set) var pendingDeletion: ChatPendingDeletion?
 
     var draft = ""
+    @ObservationIgnored private let drafts: DraftsStore
     /// Layer 14: custom emoji inserted into the draft, in order (found again in the text on send).
     @ObservationIgnored var draftEmoji: [DraftCustomEmoji] = []
     var replyTo: ChatMessage?
@@ -135,8 +136,9 @@ final class ChatStore {
     /// «@everyone · Уведомить всех · N» (groups and channels), nil in a DM.
     private(set) var everyoneCount: Int?
 
-    init(route: ChatRoute, threadRootID: Int64? = nil, connection: Connection, users: UserDirectory, chats: ChatsStore, servers: ServersStore) {
+    init(route: ChatRoute, threadRootID: Int64? = nil, connection: Connection, users: UserDirectory, chats: ChatsStore, servers: ServersStore, drafts: DraftsStore) {
         self.route = route
+        self.drafts = drafts
         self.threadRootID = threadRootID
         self.connection = connection
         self.users = users
@@ -157,6 +159,19 @@ final class ChatStore {
             mentionsLeft = summary?.mentionCount ?? 0
             importantLeft = summary?.importantApplies == true ? (summary?.importantCount ?? 0) : 0
         }
+        // What was typed here before, as in Telegram.
+        draft = drafts.text(route.conversationID, thread: threadRootID) ?? ""
+    }
+
+    /// The draft kept on this device (not while an edit is in the composer).
+    private func persistDraft() {
+        guard editing == nil else { return }
+        drafts.set(draft, for: route.conversationID, thread: threadRootID)
+    }
+
+    /// After an edit: the composer gets back what was typed before it.
+    private var savedDraft: String {
+        drafts.text(route.conversationID, thread: threadRootID) ?? ""
     }
 
     var myUserID: Int64? { connection.myUserID }
@@ -401,7 +416,7 @@ final class ChatStore {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let editing {
             self.editing = nil
-            draft = ""
+            draft = savedDraft
             if !text.isEmpty && text != editing.text { Task { await edit(editing, to: text) } }
             return
         }
@@ -409,6 +424,7 @@ final class ChatStore {
         let emoji = CustomEmojiRange.locate(draftEmoji.map { (emoji: $0.emoji, id: $0.id) }, in: text)
         draft = ""
         draftEmoji = []
+        persistDraft()
         let reply = replyTo
         replyTo = nil
         send(text: text, reply: reply, silent: silent, customEmoji: emoji)
@@ -818,7 +834,7 @@ final class ChatStore {
     }
 
     func startReply(_ message: ChatMessage) {
-        if editing != nil { draft = "" }
+        if editing != nil { draft = savedDraft }
         editing = nil
         replyTo = message
         multiReply = []
@@ -828,7 +844,7 @@ final class ChatStore {
     func startMultiReply(_ messages: [ChatMessage]) {
         let set = Array(messages.sorted { $0.id < $1.id }.prefix(Self.maxReplyQuotes))
         guard let first = set.first else { return }
-        if editing != nil { draft = "" }
+        if editing != nil { draft = savedDraft }
         editing = nil
         replyTo = first
         multiReply = set
@@ -845,7 +861,7 @@ final class ChatStore {
 
     func cancelComposerMode() {
         if editing != nil {
-            draft = ""
+            draft = savedDraft
             draftEmoji = []
         }
         editing = nil
@@ -1056,6 +1072,7 @@ final class ChatStore {
             replyToID: reply.flatMap { $0.isLocal ? nil : $0.id }
         )
         draft = ""
+        persistDraft()
         replyTo = nil
         await refreshScheduledCount()
     }
@@ -1106,6 +1123,7 @@ final class ChatStore {
     /// At most one `setTyping` per 4 s (the server forwards no more anyway).
     func draftChanged() {
         if draft.isEmpty { draftEmoji = [] }
+        persistDraft()
         guard !draft.trimmingCharacters(in: .whitespaces).isEmpty, editing == nil, Date().timeIntervalSince(lastTypingSent) > 4 else { return }
         sendTyping(.typing)
     }
