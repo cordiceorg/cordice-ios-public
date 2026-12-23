@@ -63,6 +63,9 @@ final class FoldersStore {
 
     @discardableResult
     func save(_ folder: Cordice_V1_ChatFolder) async throws -> Cordice_V1_ChatFolder {
+        // As in Telegram: a folder has no emoji icon (an emoji typed into its name stays as typed).
+        var folder = folder
+        folder.clearEmoji()
         let saved = try await connection.client.saveFolder(folder)
         if let i = folders.firstIndex(where: { $0.id == saved.id }) {
             folders[i] = saved
