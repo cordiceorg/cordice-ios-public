@@ -142,7 +142,7 @@ struct ChatRoundContent: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Видеосообщение, \(max(1, media.durationMs / 1000)) с")
-        .accessibilityHint(active ? (p.playing ? "Нажми — пауза" : "Нажми — продолжить") : "Нажми — смотреть со звуком")
+        .accessibilityHint(active ? (p.playing ? "Нажмите — пауза" : "Нажмите — продолжить") : "Нажмите — смотреть со звуком")
         .accessibilityAddTraits(.isButton)
     }
 
@@ -760,7 +760,7 @@ struct ChatRoundRecordingOverlay: View {
                         .buttonStyle(.plain)
                         .offset(x: -6, y: -6)
                         .accessibilityLabel("Другая камера")
-                        .accessibilityHint("Или дважды коснись круга")
+                        .accessibilityHint("Или дважды коснитесь круга")
                     }
                 }
                 .scaleEffect(grow)
@@ -836,7 +836,7 @@ private struct ChatRoundPreviewLoop: View {
                 endObserver = nil
             }
             .accessibilityLabel(sound ? "Звук включён" : "Звук выключен")
-            .accessibilityHint("Нажми — переключить звук")
+            .accessibilityHint("Нажмите — переключить звук")
             .accessibilityAddTraits(.isButton)
     }
 }

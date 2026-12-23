@@ -1073,7 +1073,7 @@ struct ChatFeedRow: View {
                     if head {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             // Discord's rhythm (the web's --type-name / --type-time): the name 16 medium, the time 12.
-                            emojiText(mine ? (app.me?.name ?? "Ты") : app.users.name(message.authorID), font: .onest(16, .medium, relativeTo: .body), size: 16)
+                            emojiText(mine ? (app.me?.name ?? "Вы") : app.users.name(message.authorID), font: .onest(16, .medium, relativeTo: .body), size: 16)
                                 .foregroundStyle(Cd.ink)
                                 .lineLimit(1)
                                 .onTapGesture {
@@ -1176,7 +1176,7 @@ struct ChatFeedRow: View {
                     if message.delivery == .sending {
                         Text("отправляется…").font(.cdCaption).foregroundStyle(Cd.inkFaint)
                     } else if message.delivery == .failed {
-                        Button("Не отправлено · нажми, чтобы повторить") { actions.failed(message) }
+                        Button("Не отправлено · нажмите, чтобы повторить") { actions.failed(message) }
                             .font(.cdCaption)
                             .foregroundStyle(Cd.danger)
                             .buttonStyle(.plain)

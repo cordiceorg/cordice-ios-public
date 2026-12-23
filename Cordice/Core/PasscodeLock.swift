@@ -307,7 +307,7 @@ private struct PasscodeLockScreen: View {
 
     var body: some View {
         PasscodePad(
-            title: "Введи код-пароль",
+            title: "Введите код-пароль",
             error: blockedText ?? error,
             disabled: blockedText != nil,
             biometry: lock.biometrics ? PasscodeLock.biometryKind : nil,
@@ -331,14 +331,14 @@ private struct PasscodeLockScreen: View {
             Button("Выйти из аккаунта", role: .destructive) { lock.forgot() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Код хранится только на этом iPhone, восстановить его нельзя. Выйди из аккаунта и войди снова по номеру или почте — чаты останутся в облаке.")
+            Text("Код хранится только на этом iPhone, восстановить его нельзя. Выйдите из аккаунта и войдите снова по номеру или почте — чаты останутся в облаке.")
         }
     }
 
     private var blockedText: String? {
         guard let until = lock.blockedUntil, until > now else { return nil }
         let left = Int(until.timeIntervalSince(now).rounded(.up))
-        return "Слишком много попыток. Подожди \(left) с"
+        return "Слишком много попыток. Подождите \(left) с"
     }
 }
 

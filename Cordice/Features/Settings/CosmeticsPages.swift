@@ -49,7 +49,7 @@ struct MeNameplatePage: View {
             VStack(alignment: .leading, spacing: 16) {
                 MeRowPreview(nameplate: currentURL, tag: currentTag)
 
-                Text("Плашка рисуется за твоим ником в списках участников серверов.")
+                Text("Плашка рисуется за вашим ником в списках участников серверов.")
                     .font(.cdFootnote)
                     .foregroundStyle(Cd.inkFaint)
 
@@ -199,7 +199,7 @@ struct MeServerTagPage: View {
                 }
             } footer: {
                 Text(tagged.isEmpty
-                     ? "На твоих серверах пока нет тегов. Тег задают админы в настройках сервера."
+                     ? "На ваших серверах пока нет тегов. Тег задают админы в настройках сервера."
                      : "Тег виден рядом с ником в списках участников всех серверов.")
             }
             .meRow()

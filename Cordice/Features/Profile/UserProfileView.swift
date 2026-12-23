@@ -48,7 +48,7 @@ struct UserProfileView: View {
             Button("Удалить", role: .destructive) { clear(forEveryone: true) }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Переписка пропадёт у тебя и у собеседника. Это нельзя отменить.")
+            Text("Переписка пропадёт у вас и у собеседника. Это нельзя отменить.")
         }
         .sheet(isPresented: $reporting) {
             UserReportSheet(userID: userID, name: user.map { UserInfo($0).name } ?? "")

@@ -257,7 +257,7 @@ struct ChatScheduledSheet: View {
             Group {
                 if let list {
                     if list.isEmpty {
-                        EmptyStateView(symbol: "clock", title: "Ничего не запланировано", message: "Зажми «отправить», чтобы отправить позже.")
+                        EmptyStateView(symbol: "clock", title: "Ничего не запланировано", message: "Зажмите «отправить», чтобы отправить позже.")
                     } else {
                         List {
                             ForEach(list, id: \.id) { s in
@@ -339,7 +339,7 @@ struct ChatPinnedSheet: View {
         NavigationStack {
             List {
                 if pins.isEmpty {
-                    Text("Пока ничего не закрепили. Зажми сообщение → «Закрепить».")
+                    Text("Пока ничего не закрепили. Зажмите сообщение → «Закрепить».")
                         .font(.cdSubhead)
                         .foregroundStyle(Cd.inkFaint)
                 }
@@ -416,7 +416,7 @@ struct ChatPinnedSheet: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 0) {
-                    emojiText(mine ? "Ты" : ChatFormat.firstName(app.users.name(m.authorID)), font: .onest(13.5, .semibold, relativeTo: .footnote), size: 13.5)
+                    emojiText(mine ? "Вы" : ChatFormat.firstName(app.users.name(m.authorID)), font: .onest(13.5, .semibold, relativeTo: .footnote), size: 13.5)
                         .foregroundStyle(Cd.ink)
                         .lineLimit(1)
                     Text(" " + RuFormat.day(m.createdAt).lowercased())

@@ -19,7 +19,7 @@ struct AuthCodeView: View {
             AuthPage(alignment: .center) {
                 AuthIconTile(symbol: inApp ? "bubble.left.and.text.bubble.right.fill" : (sms ? "message.fill" : "envelope.fill"))
                     .padding(.top, 8)
-                Text(inApp ? "Код из Cordice" : (sms ? "Код по SMS" : (linkSent ? "Проверь почту" : "Код на почту")))
+                Text(inApp ? "Код из Cordice" : (sms ? "Код по SMS" : (linkSent ? "Проверьте почту" : "Код на почту")))
                     .font(.onest(26, .bold, relativeTo: .largeTitle))
                     .foregroundStyle(Cd.ink)
                     .padding(.top, 16)
@@ -76,14 +76,14 @@ struct AuthCodeView: View {
     private var sentLine: some View {
         let lead: String
         if inApp && externalSkipped {
-            lead = "Отправили в чат «Cordice» на устройстве, где ты уже вошёл."
+            lead = "Отправили в чат «Cordice» на устройстве, где вы уже вошли."
         } else if inApp {
-            lead = "Отправили в чат «Cordice» на устройстве, где ты уже вошёл, и \(sms ? "в SMS" : "на почту")."
+            lead = "Отправили в чат «Cordice» на устройстве, где вы уже вошли, и \(sms ? "в SMS" : "на почту")."
         } else {
             lead = sms
                 ? "Отправили SMS на номер"
                 : (linkSent
-                    ? "Открой письмо и нажми «Получить код» — код появится на странице. Введи его здесь. Письмо отправили на"
+                    ? "Откройте письмо и нажмите «Получить код» — код появится на странице. Введите его здесь. Письмо отправили на"
                     : "Отправили письмо на почту")
         }
         let target = flow.sentTo

@@ -201,7 +201,7 @@ struct MeNotificationsPage: View {
                         get: { (model.settings ?? s).skipMobileWhenDesktop },
                         set: { v in model.update { $0.skipMobileWhenDesktop = v } }
                     )) {
-                        MeValueLabel(title: "Тише, когда я за компьютером", subtitle: "Не дублировать на телефон, пока ты в сети на десктопе")
+                        MeValueLabel(title: "Тише, когда я за компьютером", subtitle: "Не дублировать на телефон, пока вы в сети на десктопе")
                     }
                     .tint(Cd.accent)
                     Button {
@@ -388,7 +388,7 @@ struct MeChatTypeNotifyPage: View {
                 Text("Исключения")
             } footer: {
                 if overrides?.isEmpty == false {
-                    Text("Смахни влево, чтобы чат снова звучал как все \(type.title.lowercased()).")
+                    Text("Смахните влево, чтобы чат снова звучал как все \(type.title.lowercased()).")
                 }
             }
             .meRow()

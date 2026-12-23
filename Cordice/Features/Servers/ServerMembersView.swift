@@ -108,7 +108,7 @@ struct ServerMembersView: View {
             if members == nil {
                 ProgressView()
             } else if shown.isEmpty {
-                EmptyStateView(mascot: "think", title: "Никого", message: "Попробуй другой ник или сними фильтр")
+                EmptyStateView(mascot: "think", title: "Никого", message: "Попробуйте другой ник или снимите фильтр")
             }
         }
         .searchable(text: $query, prompt: "Ник или имя")

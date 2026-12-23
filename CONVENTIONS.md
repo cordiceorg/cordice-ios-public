@@ -45,7 +45,7 @@ Run `python3 scripts/gen-methods.py` after the schema changes (it regenerates `R
   (`EmptyStateView(mascot:)`), SF Symbols for icons.
 - Components: `Avatar` (initials/photo/presence/saved), `UnreadBadge`, `Mascot`, `EmptyStateView`,
   `SectionLabel`, `MediaImage` (loads a `MediaRef`), `ConnectionStatusText`.
-- Texts: Russian, the same words as on the Android screens. Informal «ты».
+- Texts: Russian, formal «вы», the same words as on the Android screens.
 
 ## State and navigation
 

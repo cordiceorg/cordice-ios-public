@@ -44,7 +44,7 @@ struct PlayerTrack: Equatable {
         sentAt = m.createdAt
     }
 
-    /// Voice and video messages (not music files): speed, «поднеси к уху», the unplayed dot.
+    /// Voice and video messages (not music files): speed, «поднести к уху», the unplayed dot.
     var isMessageAudio: Bool { media.kind != .audio }
 }
 

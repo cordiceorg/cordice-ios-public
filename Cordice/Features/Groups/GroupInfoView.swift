@@ -67,7 +67,7 @@ struct GroupInfoView: View {
             Button("Очистить", role: .destructive) { clearHistory() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Только у тебя — у остальных сообщения останутся.")
+            Text("Только у вас — у остальных сообщения останутся.")
         }
         .confirmationDialog(
             "Удалить \(removeTarget.map { UserInfo($0.user).name } ?? "") из группы?",
@@ -225,7 +225,7 @@ struct GroupInfoView: View {
             HStack(spacing: 12) {
                 Avatar(user: info, size: 40, presence: app.users.status(m.user.id))
                 VStack(alignment: .leading, spacing: 1) {
-                    emojiText(me ? "\(info.name) (ты)" : info.name, font: .cdHeadline)
+                    emojiText(me ? "\(info.name) (вы)" : info.name, font: .cdHeadline)
                         .foregroundStyle(Cd.ink)
                         .lineLimit(1)
                     if let seen {
@@ -768,7 +768,7 @@ private struct GroupSearchSheet: View {
                 if searching && results.isEmpty {
                     ProgressView()
                 } else if results.isEmpty && query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                    EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуй другие слова")
+                    EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуйте другие слова")
                 }
             }
             .navigationTitle("Поиск по группе")

@@ -274,7 +274,7 @@ struct MeEditProfilePage: View {
                 } header: {
                     Text("Вход")
                 } footer: {
-                    Text("На них приходят коды для входа. Кто найдёт тебя по номеру и почте — в «Приватности».")
+                    Text("На них приходят коды для входа. Кто найдёт вас по номеру и почте — в «Приватности».")
                 }
                 .meRow()
 
@@ -304,7 +304,7 @@ struct MeEditProfilePage: View {
                 } header: {
                     Text("Оформление")
                 } footer: {
-                    Text("Так тебя видят в списках участников серверов.")
+                    Text("Так вас видят в списках участников серверов.")
                 }
                 .meRow()
 
@@ -495,7 +495,7 @@ private enum MePhotoError: Error {
     var text: String {
         switch self {
         case .notImage: return "Это не картинка"
-        case .noSession: return "Нет сеанса — войди снова"
+        case .noSession: return "Нет сеанса — войдите снова"
         }
     }
 }
@@ -598,7 +598,7 @@ struct MeUsernamePage: View {
                     case .problem(let p): Text(p).foregroundStyle(Cd.danger)
                     case .idle: EmptyView()
                     }
-                    Text("Юзернейм — по нему тебя находят без номера. 2–32 символа: латиница, цифры, точка и подчёркивание.")
+                    Text("Юзернейм — по нему вас находят без номера. 2–32 символа: латиница, цифры, точка и подчёркивание.")
                 }
             }
             .meRow()
@@ -772,7 +772,7 @@ struct MeEmojiAvatarPage: View {
                 busy = false
                 dismiss()
             } catch let e as MeEmojiAvatarError {
-                error = e == .noEmoji ? "Нет такого эмодзи" : "Нет сеанса — войди снова"
+                error = e == .noEmoji ? "Нет такого эмодзи" : "Нет сеанса — войдите снова"
                 busy = false
             } catch {
                 self.error = userMessage(for: error)

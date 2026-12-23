@@ -46,10 +46,10 @@ struct MeLanguagePage: View {
         .disabled(busy)
         .navigationTitle("Язык")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Перезапусти Cordice", isPresented: $restart) {
+        .alert("Перезапустите Cordice", isPresented: $restart) {
             Button("Понятно", role: .cancel) {}
         } message: {
-            Text("Закрой приложение и открой снова — интерфейс будет на новом языке.")
+            Text("Закройте приложение и откройте снова — интерфейс будет на новом языке.")
         }
     }
 

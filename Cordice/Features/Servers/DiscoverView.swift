@@ -60,7 +60,7 @@ struct DiscoverView: View {
                     Task { await search(debounce: false) }
                 }
             } else if results?.isEmpty == true {
-                EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуй другое название — или создай свой сервер")
+                EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуйте другое название — или создайте свой сервер")
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Название сообщества")
@@ -106,7 +106,7 @@ struct DiscoverView: View {
             do {
                 let server = try await client.joinPublicServer(s.id)
                 await app.servers.reload()
-                app.showToast("Ты на «\(server.name)»")
+                app.showToast("Вы на «\(server.name)»")
                 app.openServer(server.id)
             } catch {
                 app.showToast(userMessage(for: error), error: true)

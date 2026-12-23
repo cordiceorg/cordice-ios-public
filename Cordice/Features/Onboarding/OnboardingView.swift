@@ -67,8 +67,8 @@ private struct OnboardingFriendsAsk: View {
 
     var body: some View {
         OnboardingAskPage(
-            progress: 3, mascot: "think", title: "Найдём твоих друзей",
-            text: "Cordice проверит, кто из твоей адресной книги уже здесь. Мы отправляем не сами контакты, а хэши номеров и почты. Сервер ищет совпадения и сразу забывает хэши. Найдём только тех, кто разрешил находить себя по номеру или почте.",
+            progress: 3, mascot: "think", title: "Найдём ваших друзей",
+            text: "Cordice проверит, кто из вашей адресной книги уже здесь. Мы отправляем не сами контакты, а хэши номеров и почты. Сервер ищет совпадения и сразу забывает хэши. Найдём только тех, кто разрешил находить себя по номеру или почте.",
             primary: "Разрешить доступ", secondary: "Не сейчас", busy: busy, error: error,
             onPrimary: find, onSecondary: onSkip
         )
@@ -187,7 +187,7 @@ private struct OnboardingFriendsFound: View {
     private var inviteText: String {
         let name = app.meUser?.username ?? ""
         let link = name.isEmpty ? "https://app.cordice.org" : CordiceLinks.profileURL(name)
-        return "Я в Cordice — пиши сюда: \(link)"
+        return "Я в Cordice — пишите сюда: \(link)"
     }
 
     private func row(_ u: Cordice_V1_User) -> some View {
@@ -244,7 +244,7 @@ private struct OnboardingNotificationsAsk: View {
 
     var body: some View {
         OnboardingAskPage(
-            progress: nil, mascot: "wave", title: "Не пропусти важное",
+            progress: nil, mascot: "wave", title: "Не пропустите важное",
             text: "Сообщения от друзей, звонки и @упоминания. Ночью — тихо, это настраивается.",
             primary: "Включить уведомления", secondary: "Позже", busy: busy, error: nil,
             onPrimary: {

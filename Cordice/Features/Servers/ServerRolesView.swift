@@ -69,7 +69,7 @@ struct ServerRolesView: View {
             Button("Создать") { create() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Цвет и права настроишь следом")
+            Text("Цвет и права настроите следом")
         }
     }
 
@@ -257,7 +257,7 @@ struct ServerRoleEditor: View {
             Text("Цвет")
         } footer: {
             if color != 0 {
-                Text(color2 != 0 ? "Ник переливается слева направо от первого цвета ко второму." : "Включи градиент, чтобы ник переливался двумя цветами.")
+                Text(color2 != 0 ? "Ник переливается слева направо от первого цвета ко второму." : "Включите градиент, чтобы ник переливался двумя цветами.")
             }
         }
         Section("Отображение") {
@@ -272,7 +272,7 @@ struct ServerRoleEditor: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(me?.name ?? "Ты")
+                        Text(me?.name ?? "Вы")
                             .font(.cdHeadline)
                             .foregroundStyle(SrvRoleColor.style(color: color, color2: color2) ?? AnyShapeStyle(Cd.ink))
                         if let tag = me?.tag { ServerTagChip(tag) }
@@ -349,7 +349,7 @@ struct ServerRoleEditor: View {
             } header: {
                 Text("Опасно")
             } footer: {
-                Text("Все права и обход ограничений каналов. Давай только тем, кому доверяешь как себе.")
+                Text("Все права и обход ограничений каналов. Давайте только тем, кому доверяете как себе.")
             }
         }
     }
@@ -376,7 +376,7 @@ struct ServerRoleEditor: View {
                     }
             }
         } footer: {
-            if !list.isEmpty { Text("Смахни влево, чтобы убрать роль.") }
+            if !list.isEmpty { Text("Смахните влево, чтобы убрать роль.") }
         }
     }
 

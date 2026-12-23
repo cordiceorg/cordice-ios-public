@@ -71,7 +71,7 @@ struct ChatGifContent: View {
             .contentShape(Rectangle())
             .onTapGesture { if interactive { paused.toggle() } }
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(paused ? "Нажми — продолжить" : "Нажми — пауза")
+            .accessibilityHint(paused ? "Нажмите — продолжить" : "Нажмите — пауза")
     }
 
     /// Up to `maxWidth` wide in its own aspect; very tall clips are held to 320 pt high.

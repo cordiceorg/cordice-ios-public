@@ -29,7 +29,7 @@ struct ServerView: View {
             } else if !app.servers.loaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                EmptyStateView(mascot: "think", title: "Сервер недоступен", message: "Возможно, тебя убрали с сервера или его удалили")
+                EmptyStateView(mascot: "think", title: "Сервер недоступен", message: "Возможно, вас убрали с сервера или его удалили")
             }
         }
         .background(Cd.n1)
@@ -70,7 +70,7 @@ struct ServerView: View {
             Button("Покинуть", role: .destructive) { leave() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Вернуться можно только по новому приглашению. Твои сообщения останутся.")
+            Text("Вернуться можно только по новому приглашению. Ваши сообщения останутся.")
         }
         .confirmationDialog("Пожаловаться на сервер", isPresented: $showReport, titleVisibility: .visible) {
             ForEach(ReportReasons.all, id: \.self) { reason in
@@ -145,7 +145,7 @@ struct ServerView: View {
         .scrollContentBackground(.hidden)
         .overlay {
             if server.channels.isEmpty {
-                EmptyStateView(mascot: "think", title: "Нет доступных каналов", message: "Каналы появятся, когда их создадут или дадут тебе доступ")
+                EmptyStateView(mascot: "think", title: "Нет доступных каналов", message: "Каналы появятся, когда их создадут или дадут вам доступ")
             }
         }
         .refreshable {
@@ -557,9 +557,9 @@ private struct ServerSearchSheet: View {
                     ProgressView()
                 } else if results.isEmpty {
                     if query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                        EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуй другое слово")
+                        EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуйте другое слово")
                     } else {
-                        EmptyStateView(symbol: "magnifyingglass", title: "Поиск по серверу", message: "Сообщения во всех каналах, которые ты видишь")
+                        EmptyStateView(symbol: "magnifyingglass", title: "Поиск по серверу", message: "Сообщения во всех каналах, которые вы видите")
                     }
                 }
             }
@@ -658,10 +658,10 @@ private struct SrvReadyCard: View {
                 row("person.badge.plus", Cd.accent, "Пригласить друзей", "Ссылка на 7 дней", action: onInvite)
             }
             if let text {
-                row("bubble.left.fill", Color(hex: 0x2FA85F), "Первое сообщение", "Поздоровайся в # \(text.name)") { onOpen(text) }
+                row("bubble.left.fill", Color(hex: 0x2FA85F), "Первое сообщение", "Поздоровайтесь в # \(text.name)") { onOpen(text) }
             }
             if let voice {
-                row("speaker.wave.2.fill", Color(hex: 0x3B82F6), "Голосовой канал", "Зайди и позови остальных") { onOpen(voice) }
+                row("speaker.wave.2.fill", Color(hex: 0x3B82F6), "Голосовой канал", "Зайдите и позовите остальных") { onOpen(voice) }
             }
         }
         .padding(.vertical, 6)

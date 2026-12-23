@@ -118,7 +118,7 @@ enum CallsPeople {
 
     @MainActor
     static func name(_ app: AppModel, userID: Int64, isMe: Bool) -> String {
-        if isMe || userID == app.connection.myUserID { return "Ты" }
+        if isMe || userID == app.connection.myUserID { return "Вы" }
         return app.users.user(userID)?.name ?? "Участник"
     }
 

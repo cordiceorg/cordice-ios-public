@@ -73,19 +73,19 @@ struct ChatsChatRow: View {
         message.authorID != nil && message.authorID == app.connection.myUserID
     }
 
-    /// «печатает…» in accent; «Ты: …» / «Алина: …» before the text in groups; emoji as Twemoji.
+    /// «печатает…» in accent; «Вы: …» / «Алина: …» before the text in groups; emoji as Twemoji.
     private var preview: Text {
         let font = Font.onest(15, .regular, relativeTo: .subheadline)
         if let typing = app.chats.typingText(for: chat.id, isGroup: !ChatsTab.isDirect(chat)) {
             return Text(typing).font(font).foregroundStyle(Cd.accentInk)
         }
         guard let message = chat.lastMessage else {
-            let empty = chat.isSaved ? "Сохраняй сюда сообщения, фото и ссылки" : (chat.subtitle ?? " ")
+            let empty = chat.isSaved ? "Сохраняйте сюда сообщения, фото и ссылки" : (chat.subtitle ?? " ")
             return emojiText(empty, font: font).foregroundStyle(Cd.inkFaint)
         }
         let who: String?
         if isMine(message) && !message.isService && !chat.isSaved {
-            who = "Ты"
+            who = "Вы"
         } else if !ChatsTab.isDirect(chat) && !message.isService, let author = message.authorID {
             who = app.users.name(author).split(separator: " ").first.map(String.init)
         } else {
