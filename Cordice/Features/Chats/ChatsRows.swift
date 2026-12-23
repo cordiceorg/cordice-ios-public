@@ -73,11 +73,17 @@ struct ChatsChatRow: View {
         message.authorID != nil && message.authorID == app.connection.myUserID
     }
 
-    /// «печатает…» in accent; «Ты: …» / «Алина: …» before the text in groups; emoji as Twemoji.
+    /// «печатает…» in accent; «Черновик: …»; «Ты: …» / «Алина: …» before the text in groups; emoji as Twemoji.
     private var preview: Text {
         let font = Font.onest(15, .regular, relativeTo: .subheadline)
         if let typing = app.chats.typingText(for: chat.id, isGroup: !ChatsTab.isDirect(chat)) {
             return Text(typing).font(font).foregroundStyle(Cd.accentInk)
+        }
+        // As in Telegram: what I typed and did not send, «Черновик:» in red.
+        if let draft = app.drafts.text(chat.id) {
+            let line = draft.split(whereSeparator: \.isNewline).joined(separator: " ")
+            return emojiText("Черновик: ", font: font).foregroundStyle(Cd.danger)
+                + emojiText(line, font: font).foregroundStyle(Cd.inkFaint)
         }
         guard let message = chat.lastMessage else {
             let empty = chat.isSaved ? "Сохраняй сюда сообщения, фото и ссылки" : (chat.subtitle ?? " ")
