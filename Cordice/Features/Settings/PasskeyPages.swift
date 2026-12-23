@@ -9,15 +9,15 @@ enum MePasskeys {
     @MainActor
     static func list(_ app: AppModel) async throws -> [PasskeyInfo] {
         let client = app.connection.client
-        guard let token = await client.credentials?.accessToken else { throw UploadError.server("Нужно войти") }
-        return try await RestClient(rpcURL: client.url).passkeys(accessToken: token)
+        let rest = RestClient(rpcURL: client.url)
+        return try await client.withAccessToken { try await rest.passkeys(accessToken: $0) }
     }
 
     @MainActor
     static func delete(_ id: String, _ app: AppModel) async throws {
         let client = app.connection.client
-        guard let token = await client.credentials?.accessToken else { throw UploadError.server("Нужно войти") }
-        try await RestClient(rpcURL: client.url).deletePasskey(id: id, accessToken: token)
+        let rest = RestClient(rpcURL: client.url)
+        try await client.withAccessToken { try await rest.deletePasskey(id: id, accessToken: $0) }
     }
 
     /// The server's words, or a short line of our own (the generic upload texts talk about photos).

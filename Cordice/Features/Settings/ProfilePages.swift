@@ -457,15 +457,16 @@ struct MeEditProfilePage: View {
                 guard let raw = try await item.loadTransferable(type: Data.self) else { throw MePhotoError.notImage }
                 let squashed = await Task.detached(priority: .userInitiated) { MeImageSquash.jpeg(from: raw, cover: cover) }.value
                 guard let jpeg = squashed else { throw MePhotoError.notImage }
-                guard let token = await client.credentials?.accessToken else { throw MePhotoError.noSession }
-                try await RestClient(rpcURL: client.url).putPicture(cover: cover, data: jpeg, contentType: "image/jpeg", accessToken: token)
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken { try await rest.putPicture(cover: cover, data: jpeg, contentType: "image/jpeg", accessToken: $0) }
                 let me = try await client.getMe()
                 app.setMe(me.user)
                 app.showToast(cover ? "Обложка обновлена" : "Фото обновлено")
             } catch let e as MePhotoError {
                 app.showToast(e.text, error: true)
             } catch {
-                app.showToast("Фото не загрузилось", error: true)
+                // The reason, not only «не загрузилось»: too big, no network, the server's words.
+                app.showToast("Фото не загрузилось: " + userMessage(for: error), error: true)
             }
             uploading = nil
         }
@@ -476,12 +477,12 @@ struct MeEditProfilePage: View {
         let client = app.connection.client
         Task {
             do {
-                guard let token = await client.credentials?.accessToken else { throw MePhotoError.noSession }
-                try await RestClient(rpcURL: client.url).clearPicture(cover: cover, accessToken: token)
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken { try await rest.clearPicture(cover: cover, accessToken: $0) }
                 let me = try await client.getMe()
                 app.setMe(me.user)
             } catch {
-                app.showToast("Не получилось удалить", error: true)
+                app.showToast("Не получилось удалить: " + userMessage(for: error), error: true)
             }
             uploading = nil
         }
@@ -764,8 +765,8 @@ struct MeEmojiAvatarPage: View {
         Task {
             do {
                 guard let jpeg else { throw MeEmojiAvatarError.noEmoji }
-                guard let token = await client.credentials?.accessToken else { throw MeEmojiAvatarError.noSession }
-                try await RestClient(rpcURL: client.url).putPicture(cover: false, data: jpeg, contentType: "image/jpeg", accessToken: token)
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken { try await rest.putPicture(cover: false, data: jpeg, contentType: "image/jpeg", accessToken: $0) }
                 let me = try await client.getMe()
                 app.setMe(me.user)
                 app.showToast("Фото обновлено")

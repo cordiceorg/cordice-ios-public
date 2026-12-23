@@ -11,7 +11,9 @@ private final class FakeServer: @unchecked Sendable {
     /// Layers above this are refused with LAYER_INVALID (like an older server).
     var maxLayer: UInt32 = 99
 
+    private var _refreshes = 0
     var methods: [String] { lock.withLock { _methods } }
+    var refreshes: Int { lock.withLock { _refreshes } }
     var layers: [UInt32] { lock.withLock { _layers } }
     var acks: [UInt64] { lock.withLock { _acks } }
 
@@ -63,6 +65,17 @@ private final class FakeServer: @unchecked Sendable {
             ok.user = Self.user
             ok.pts = 100
             response.result = (try? ok.serializedBytes()) ?? Data()
+        case "auth.refresh":
+            // A new access token each time, valid for an hour (`access_expires_at_ms`).
+            let n = lock.withLock { _refreshes += 1; return _refreshes }
+            var ok = Cordice_V1_AuthorizationSuccess()
+            ok.accessToken = "access-\(n)"
+            ok.accessExpiresAtMs = Int64(Date().timeIntervalSince1970 * 1000) + 3_600_000
+            ok.refreshToken = "refresh-\(n)"
+            ok.user = Self.user
+            var auth = Cordice_V1_Authorization()
+            auth.success = ok
+            response.result = (try? auth.serializedBytes()) ?? Data()
         case "users.getUser":
             response.result = (try? Self.user.serializedBytes()) ?? Data()
         default:
@@ -214,4 +227,84 @@ final class RpcClientTests: XCTestCase {
         XCTAssertEqual(server.acks, [1])
         await client.close()
     }
+
+    // MARK: REST tokens
+
+    /// Live socket, a token of unknown age (from the keychain): two REST calls at once, one auth.refresh.
+    func testTwoCallsOnStaleTokenShareOneRefresh() async throws {
+        let server = FakeServer()
+        let client = makeClient(server)
+        _ = try await client.getUser(5)
+        async let a = client.freshAccessToken()
+        async let b = client.freshAccessToken()
+        let (ta, tb) = try await (a, b)
+        XCTAssertEqual(ta, "access-1")
+        XCTAssertEqual(tb, "access-1")
+        XCTAssertEqual(server.refreshes, 1)
+        // Fresh now: no second refresh.
+        _ = try await client.freshAccessToken()
+        XCTAssertEqual(server.refreshes, 1)
+        await client.close()
+    }
+
+    /// The term comes from the server: an hour from now is fresh, 56 minutes on it is not.
+    func testTermFromServerResponse() async throws {
+        let server = FakeServer()
+        let client = makeClient(server)
+        _ = try await client.freshAccessToken()
+        let now = Date()
+        let freshNow = await client.tokenIsStale(now: now)
+        let staleLater = await client.tokenIsStale(now: now.addingTimeInterval(56 * 60))
+        XCTAssertFalse(freshNow)
+        XCTAssertTrue(staleLater)
+        await client.close()
+    }
+
+    /// Two calls rejected with 401 together: one refresh, both repeated once with the new token.
+    func testUnauthorizedRefreshesOnceAndRepeats() async throws {
+        let server = FakeServer()
+        let client = makeClient(server)
+        _ = try await client.freshAccessToken()
+        let seen = TokenLog()
+        let call: @Sendable (String) async throws -> String = { token in
+            seen.add(token)
+            if token == "access-1" { throw UploadError.http(401) }
+            return token
+        }
+        async let a = client.withAccessToken(call)
+        async let b = client.withAccessToken(call)
+        let (ra, rb) = try await (a, b)
+        XCTAssertEqual(ra, "access-2")
+        XCTAssertEqual(rb, "access-2")
+        XCTAssertEqual(server.refreshes, 2)
+        XCTAssertEqual(seen.tokens.sorted(), ["access-1", "access-1", "access-2", "access-2"])
+        await client.close()
+    }
+
+    /// A second 401 is final: no loop of refreshes.
+    func testSecondUnauthorizedIsFinal() async throws {
+        let server = FakeServer()
+        let client = makeClient(server)
+        _ = try await client.freshAccessToken()
+        let seen = TokenLog()
+        do {
+            _ = try await client.withAccessToken { token -> Int in
+                seen.add(token)
+                throw UploadError.http(401)
+            }
+            XCTFail("expected 401")
+        } catch UploadError.http(let code) {
+            XCTAssertEqual(code, 401)
+        }
+        XCTAssertEqual(seen.tokens, ["access-1", "access-2"])
+        XCTAssertEqual(server.refreshes, 2)
+        await client.close()
+    }
+}
+
+private final class TokenLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _tokens: [String] = []
+    var tokens: [String] { lock.withLock { _tokens } }
+    func add(_ t: String) { lock.withLock { _tokens.append(t) } }
 }

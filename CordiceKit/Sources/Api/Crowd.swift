@@ -103,6 +103,7 @@ extension RestClient {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard (200..<300).contains(code) else {
+            if code == 401 { throw UploadError.http(401) }
             if let message = (json["error"] as? [String: Any])?["message"] as? String, !message.isEmpty {
                 throw UploadError.server(message)
             }
