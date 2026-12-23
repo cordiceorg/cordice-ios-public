@@ -111,6 +111,10 @@ public actor RpcClient {
         as _: Response.Type = Response.self,
         timeout: TimeInterval? = nil
     ) async throws -> Response {
+        // iOS cannot encrypt yet: nothing goes into an end-to-end encrypted chat as plain text.
+        if let target = SealedConversations.target(of: request), SealedConversations.shared.contains(target) {
+            throw RpcError.client(method.rawValue, RpcError.ClientType.sealed, "Этот чат защищён сквозным шифрованием. На iPhone писать в него пока нельзя")
+        }
         let payload: Data = try request.serializedBytes()
         let data: Data
         do {

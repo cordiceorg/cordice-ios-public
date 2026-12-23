@@ -12,6 +12,8 @@ public struct RpcError: Error, LocalizedError, Equatable, Sendable {
         public static let connectionLost = "CONNECTION_LOST"
         public static let closed = "CLIENT_CLOSED"
         public static let badResponse = "BAD_RESPONSE"
+        /// The chat is end-to-end encrypted and this client cannot encrypt yet (`SealedConversations`).
+        public static let sealed = "E2EE_READ_ONLY"
     }
 
     public var code: Int32
