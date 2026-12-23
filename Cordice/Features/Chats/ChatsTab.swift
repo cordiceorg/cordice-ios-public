@@ -439,8 +439,8 @@ struct ChatsTab: View {
             let contacts = contactIDs
             return [NavChip(id: 0, title: "Все")] + app.folders.folders.map { f in
                 let unread = chats.filter { FoldersStore.contains(f, chat: $0, contacts: contacts) && $0.unreadCount > 0 && !$0.isMuted }.count
-                let title = f.hasEmoji && !f.emoji.isEmpty ? "\(f.emoji) \(f.title)" : f.title
-                return NavChip(id: Int(f.id), title: title, count: unread)
+                // As in Telegram: a folder tab is its name alone, no emoji icon.
+                return NavChip(id: Int(f.id), title: f.title, count: unread)
             }
         }
         let serverMentions = servers.reduce(0) { $0 + Self.mentions($1) }
