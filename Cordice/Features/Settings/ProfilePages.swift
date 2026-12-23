@@ -17,7 +17,7 @@ struct MeProfilePage: View {
     var body: some View {
         List {
             if let me = MeIdentity(app) {
-                let stories = app.stories.stories(of: me.id)?.stories.count ?? 0
+                let stories = Launch.mvp ? 0 : (app.stories.stories(of: me.id)?.stories.count ?? 0)
                 Section {
                     header(me)
                         .listRowInsets(EdgeInsets())
@@ -278,35 +278,38 @@ struct MeEditProfilePage: View {
                 }
                 .meRow()
 
-                Section {
-                    NavigationLink {
-                        MeNameplatePage()
-                    } label: {
-                        LabeledContent {
-                            Text(app.meUser.map(UserInfo.init)?.nameplateURL == nil ? "Нет" : "Надета")
+                // The launch build has no servers: no nameplate or server tag.
+                if !Launch.mvp {
+                    Section {
+                        NavigationLink {
+                            MeNameplatePage()
                         } label: {
-                            Label("Плашка имени", systemImage: "rectangle.inset.filled")
-                        }
-                    }
-                    NavigationLink {
-                        MeServerTagPage()
-                    } label: {
-                        LabeledContent {
-                            if let tag = app.meUser.map(UserInfo.init)?.tag {
-                                ServerTagChip(tag)
-                            } else {
-                                Text("Нет")
+                            LabeledContent {
+                                Text(app.meUser.map(UserInfo.init)?.nameplateURL == nil ? "Нет" : "Надета")
+                            } label: {
+                                Label("Плашка имени", systemImage: "rectangle.inset.filled")
                             }
-                        } label: {
-                            Label("Тег сервера", systemImage: "tag")
                         }
+                        NavigationLink {
+                            MeServerTagPage()
+                        } label: {
+                            LabeledContent {
+                                if let tag = app.meUser.map(UserInfo.init)?.tag {
+                                    ServerTagChip(tag)
+                                } else {
+                                    Text("Нет")
+                                }
+                            } label: {
+                                Label("Тег сервера", systemImage: "tag")
+                            }
+                        }
+                    } header: {
+                        Text("Оформление")
+                    } footer: {
+                        Text("Так вас видят в списках участников серверов.")
                     }
-                } header: {
-                    Text("Оформление")
-                } footer: {
-                    Text("Так вас видят в списках участников серверов.")
+                    .meRow()
                 }
-                .meRow()
 
                 Section {
                     Button { showLogout = true } label: {

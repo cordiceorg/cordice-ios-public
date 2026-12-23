@@ -281,7 +281,8 @@ struct ChatConversationView: View {
     /// Layer 12: a DM with a bot.
     private var isBotPeer: Bool { isDirect && peer?.isBot == true && !store.isThread }
     /// Layer 12: a DM with a bot, or a group (bots may be in it): their commands, menu, keyboard.
-    private var botsEnabled: Bool { !route.isChannel && !store.isThread && (isBotPeer || route.kind == .group) }
+    /// The launch build has no bots: no bar, commands, menu or keyboard.
+    private var botsEnabled: Bool { !Launch.mvp && !route.isChannel && !store.isThread && (isBotPeer || route.kind == .group) }
     private var botBar: ChatBotBar? {
         guard botsEnabled else { return nil }
         let list = app.bots.bots(in: route.conversationID)
@@ -335,7 +336,7 @@ struct ChatConversationView: View {
         return ChatRowActions(
             openMedia: { m in openGallery(m, 0) },
             jump: { id in jump(to: id) },
-            openThread: { m in app.push(.thread(conversationID: conversationID, rootID: m.id)) },
+            openThread: { m in if !Launch.mvp { app.push(.thread(conversationID: conversationID, rootID: m.id)) } },
             failed: { m in failedFor = m },
             voters: { m, option in sheet = .voters(m, option) },
             openStory: { owner in app.storyViewerUser = owner },
@@ -931,7 +932,7 @@ struct ChatConversationView: View {
                     Label("Закреплённые", systemImage: "pin")
                 }
             }
-            if !store.isThread && store.scheduledCount > 0 {
+            if !Launch.mvp && !store.isThread && store.scheduledCount > 0 {
                 Button {
                     sheet = .scheduled
                 } label: {
@@ -1176,7 +1177,8 @@ struct ChatConversationView: View {
         if !m.isLocal && !noForwards {
             items.append(ChatMenuItem(title: "Переслать", symbol: "arrowshape.turn.up.right") { sheet = .forward([m.id]) })
         }
-        if let gif = m.gif, !m.isLocal {
+        // The launch build has no GIF of its own, reminders or polls.
+        if !Launch.mvp, let gif = m.gif, !m.isLocal {
             items.append(ChatMenuItem(title: "Сохранить GIF", symbol: "square.and.arrow.down") { saveGif(gif) })
         }
         if !m.isLocal && !store.isThread {
@@ -1186,13 +1188,13 @@ struct ChatConversationView: View {
         if store.isMine(m) && m.media == nil && m.poll == nil && !m.isLocal && !m.text.isEmpty && !m.isEncrypted && !m.forwarded {
             items.append(ChatMenuItem(title: "Изменить", symbol: "pencil") { store.startEditing(m) })
         }
-        if !m.isLocal && !e2ee {
+        if !Launch.mvp && !m.isLocal && !e2ee {
             items.append(ChatMenuItem(title: "Напомнить", symbol: "alarm") { sheet = .reminder(m) })
         }
         if !m.isLocal && store.importantApplies {
             items.append(ChatMenuItem(title: "Важные посты со звуком", symbol: "bell.badge") { sheet = .important(m) })
         }
-        if let poll = m.poll, store.isMine(m), !poll.closed, !m.isLocal {
+        if !Launch.mvp, let poll = m.poll, store.isMine(m), !poll.closed, !m.isLocal {
             items.append(ChatMenuItem(title: "Завершить опрос", symbol: "checkmark.circle") { store.closePoll(m) })
         }
         if !m.reactions.isEmpty {
@@ -1221,7 +1223,7 @@ struct ChatConversationView: View {
     }
 
     private func canThread(_ m: ChatMessage) -> Bool {
-        !store.isThread && !isDirect && !e2ee && m.threadRootID == nil && !m.isLocal
+        !Launch.mvp && !store.isThread && !isDirect && !e2ee && m.threadRootID == nil && !m.isLocal
     }
 
     // MARK: Bars
@@ -1367,7 +1369,7 @@ struct ChatConversationView: View {
                     .frame(maxWidth: .infinity)
                     .padding(12)
             } else {
-                if store.scheduledCount > 0 && !store.isThread && !route.isChannel {
+                if !Launch.mvp && store.scheduledCount > 0 && !store.isThread && !route.isChannel {
                     HStack {
                         Button {
                             sheet = .scheduled
@@ -1387,7 +1389,7 @@ struct ChatConversationView: View {
                     store: store,
                     placeholder: placeholder,
                     allowSendOptions: !e2ee && !store.isThread && !route.isChannel,
-                    allowPoll: !e2ee,
+                    allowPoll: !e2ee && !Launch.mvp,
                     onPoll: { sheet = .poll },
                     onSchedule: { sheet = .schedule },
                     didSend: { scrollToBottom(animated: false) },

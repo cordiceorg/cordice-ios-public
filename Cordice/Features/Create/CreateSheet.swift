@@ -26,21 +26,24 @@ struct CreateSheet: View {
                     } label: {
                         CreateItemLabel(symbol: "person.2.fill", tile: Color(dark: 0x2F8353, light: 0x2F8353), title: "Группа", sub: "До 1000 человек, админы и закрепы")
                     }
-                    Button {
-                        app.showCreate = false
-                        app.push(.newServer)
-                    } label: {
-                        CreateItemLabel(symbol: "cube.fill", tile: Color(dark: 0xA7544F, light: 0xA7544F), title: "Сервер", sub: "Каналы, голос, роли, тысячи участников")
-                    }
-                    Button {
-                        app.showCreate = false
-                        // The composer is a full-screen cover on the root: open it once the sheet is gone.
-                        Task {
-                            try? await Task.sleep(nanoseconds: 450_000_000)
-                            app.showStoryComposer = true
+                    // The launch build has no servers and no stories.
+                    if !Launch.mvp {
+                        Button {
+                            app.showCreate = false
+                            app.push(.newServer)
+                        } label: {
+                            CreateItemLabel(symbol: "cube.fill", tile: Color(dark: 0xA7544F, light: 0xA7544F), title: "Сервер", sub: "Каналы, голос, роли, тысячи участников")
                         }
-                    } label: {
-                        CreateItemLabel(symbol: "camera.fill", tile: Cd.pulse, title: "История", sub: "Фото или видео на сутки")
+                        Button {
+                            app.showCreate = false
+                            // The composer is a full-screen cover on the root: open it once the sheet is gone.
+                            Task {
+                                try? await Task.sleep(nanoseconds: 450_000_000)
+                                app.showStoryComposer = true
+                            }
+                        } label: {
+                            CreateItemLabel(symbol: "camera.fill", tile: Cd.pulse, title: "История", sub: "Фото или видео на сутки")
+                        }
                     }
                 }
                 Section {
@@ -53,7 +56,7 @@ struct CreateSheet: View {
                     Button {
                         scanning = true
                     } label: {
-                        CreateItemLabel(symbol: "qrcode.viewfinder", tile: Cd.n4, tint: Cd.ink, title: "Сканировать QR", sub: "Друг, сервер или вход на компьютере")
+                        CreateItemLabel(symbol: "qrcode.viewfinder", tile: Cd.n4, tint: Cd.ink, title: "Сканировать QR", sub: Launch.mvp ? "Профиль, приглашение или вход на компьютере" : "Друг, сервер или вход на компьютере")
                     }
                     Button {
                         app.showCreate = false

@@ -568,7 +568,10 @@ struct MePrivacyExceptionsPage: View {
 struct MeFriendRequestsPage: View {
     @Bindable var model: MePrivacyModel
 
-    private static let policies: [Cordice_V1_FriendRequestPolicy] = [.everyone, .friendsOfFriends, .sharedServers, .nobody]
+    /// The launch build has no servers: no «С общих серверов».
+    private static let policies: [Cordice_V1_FriendRequestPolicy] = Launch.mvp
+        ? [.everyone, .friendsOfFriends, .nobody]
+        : [.everyone, .friendsOfFriends, .sharedServers, .nobody]
 
     var body: some View {
         List {

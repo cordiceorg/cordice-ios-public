@@ -29,6 +29,11 @@ final class FoldersStore {
             (servers, "Серверы", "square.stack.3d.up"),
             (bots, "Боты", "cpu"),
         ]
+
+        /// What the folder editor offers: the launch build has no servers or bots.
+        static var offered: [(UInt32, String, String)] {
+            Launch.mvp ? all.filter { $0.0 != servers && $0.0 != bots } : all
+        }
     }
 
     static let maxFolders = 20

@@ -34,11 +34,12 @@ struct ChatMediaPanel: View {
     var onOpenSet: (Int64) -> Void
     @AppStorage("cordice.panel.tab") private var tabRaw = ChatPanelTab.emoji.rawValue
 
+    /// The launch build has no stickers and GIF: emoji only.
     private var tab: ChatPanelTab {
-        ChatPanelTab(rawValue: tabRaw) ?? .emoji
+        Launch.mvp ? .emoji : (ChatPanelTab(rawValue: tabRaw) ?? .emoji)
     }
 
-    private var tabs: [ChatPanelTab] { ChatPanelTab.allCases }
+    private var tabs: [ChatPanelTab] { Launch.mvp ? [.emoji] : ChatPanelTab.allCases }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -58,7 +59,7 @@ struct ChatMediaPanel: View {
             }
         }
         .sensoryFeedback(.selection, trigger: tabRaw)
-        .onAppear { app.stickers.loadIfNeeded() }
+        .onAppear { if !Launch.mvp { app.stickers.loadIfNeeded() } }
     }
 
     /// The panel's only bottom bar (the emoji categories sit at the top of their tab): the three tabs
@@ -122,7 +123,8 @@ private struct ChatEmojiTab: View {
     private static let columns = [GridItem(.adaptive(minimum: 42, maximum: 56), spacing: 0)]
 
     var body: some View {
-        let sets = app.stickers.emojiSets
+        // The launch build has no custom emoji packs.
+        let sets = Launch.mvp ? [] : app.stickers.emojiSets
         VStack(spacing: 0) {
             // My packs: a slim strip on top, so the panel keeps one bar at the bottom.
             if !sets.isEmpty && !searching {

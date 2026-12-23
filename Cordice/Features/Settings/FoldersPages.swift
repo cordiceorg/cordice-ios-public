@@ -96,7 +96,10 @@ struct MeFoldersPage: View {
         }
         .task {
             await app.folders.load()
-            suggested = (try? await app.folders.suggested()) ?? []
+            let all = (try? await app.folders.suggested()) ?? []
+            // The launch build: no ready folder of only servers or bots.
+            let hidden = FoldersStore.TypeBit.servers | FoldersStore.TypeBit.bots
+            suggested = Launch.mvp ? all.filter { $0.folder.includeTypes == 0 || $0.folder.includeTypes & ~hidden != 0 } : all
         }
         .confirmationDialog(
             "Удалить папку «\(deleting?.title ?? "")»?",
@@ -117,7 +120,7 @@ struct MeFoldersPage: View {
 
     /// «Группы, Каналы · 3 чата».
     private func summary(_ f: Cordice_V1_ChatFolder) -> String? {
-        var parts = FoldersStore.TypeBit.all.filter { f.includeTypes & $0.0 != 0 }.map(\.1)
+        var parts = FoldersStore.TypeBit.offered.filter { f.includeTypes & $0.0 != 0 }.map(\.1)
         let chats = Set(f.includeIds + f.pinnedIds).count
         if chats > 0 { parts.append("\(chats) \(RuFormat.plural(chats, "чат", "чата", "чатов"))") }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
@@ -179,7 +182,7 @@ struct MeFolderEditorPage: View {
             .meRow()
 
             Section {
-                ForEach(FoldersStore.TypeBit.all, id: \.0) { bit in
+                ForEach(FoldersStore.TypeBit.offered, id: \.0) { bit in
                     Toggle(isOn: Binding(
                         get: { draft.includeTypes & bit.0 != 0 },
                         set: { on in

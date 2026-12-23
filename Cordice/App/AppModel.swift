@@ -47,7 +47,9 @@ enum MainTab: String, Hashable, CaseIterable {
         for name in saved {
             if let t = MainTab(rawValue: name), !known.contains(t) { known.append(t) }
         }
-        return known + allCases.filter { !known.contains($0) }
+        let tabs = known + allCases.filter { !known.contains($0) }
+        // The launch build has no «Звонки» tab (one-to-one calls start from the chat).
+        return Launch.mvp ? tabs.filter { $0 != .calls } : tabs
     }
 }
 
@@ -611,6 +613,16 @@ final class AppModel {
         Task {
             do {
                 let target = try await client.resolveLink(path)
+                // The launch build has no servers, stickers or GIF: their links say so instead of opening.
+                if Launch.mvp {
+                    switch target.kind {
+                    case .server?, .invite?, .stickerSet?, .gifPack?:
+                        showToast("Такие ссылки откроются в следующих версиях Cordice")
+                        return
+                    default:
+                        break
+                    }
+                }
                 switch target.kind {
                 case .user(let u)?:
                     users.remember(u)

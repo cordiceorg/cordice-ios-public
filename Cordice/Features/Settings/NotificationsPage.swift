@@ -174,8 +174,11 @@ struct MeNotificationsPage: View {
                             }
                         }
                     }
-                    NavigationLink(value: AppRoute.settings(.notificationsServers)) {
-                        MeValueLabel(title: "Серверы", value: MeNotifyModel.levelWord(s.serverDefaultLevel))
+                    // The launch build has no servers.
+                    if !Launch.mvp {
+                        NavigationLink(value: AppRoute.settings(.notificationsServers)) {
+                            MeValueLabel(title: "Серверы", value: MeNotifyModel.levelWord(s.serverDefaultLevel))
+                        }
                     }
                 } header: {
                     Text("Из чатов")

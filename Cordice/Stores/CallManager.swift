@@ -57,6 +57,8 @@ struct CallsChatInfo {
     var title: String
     var isDirect: Bool
     var peerUserID: Int64?
+    /// A one-to-one chat (a DM or a secret chat): the only calls of the launch build.
+    var personal = false
 }
 
 /// Calls and voice rooms over LiveKit, the way web and Android do it (Android `data/CallManager.kt`):
@@ -233,7 +235,7 @@ final class CallManager {
                 dropIncoming(c.id, reason: .remoteEnded)
             }
         case .idle:
-            if let c = calls.first(where: { $0.state == .ringing && $0.callerID != me && !$0.declinedBy.contains(me) && !endedIDs.contains($0.id) }) {
+            if let c = calls.first(where: { $0.state == .ringing && $0.callerID != me && !$0.declinedBy.contains(me) && !endedIDs.contains($0.id) && allowed($0.conversationID) }) {
                 ring(c)
             }
         }
@@ -408,7 +410,7 @@ final class CallManager {
         let me = myID
         switch c.state {
         case .ringing:
-            if case .idle = phase, c.callerID != me, !c.declinedBy.contains(me), !endedIDs.contains(c.id) {
+            if case .idle = phase, c.callerID != me, !c.declinedBy.contains(me), !endedIDs.contains(c.id), allowed(c.conversationID) {
                 ring(c)
             } else if let inc = incoming, inc.id == c.id {
                 // Declined on another device of mine: stop; otherwise newer data (group declines).
@@ -501,8 +503,9 @@ final class CallManager {
             return
         }
         let me = myID
-        if active != nil || incoming != nil || endedIDs.contains(push.callID) || (me != 0 && push.callerID == me) {
-            // Busy here, or the call is already over: report it and end it at once.
+        if active != nil || incoming != nil || endedIDs.contains(push.callID) || (me != 0 && push.callerID == me)
+            || !allowed(push.conversationID) {
+            // Busy here, the call is already over, or (the launch build) a group call: report it and end it at once.
             kit.reportEndedAtOnce(callID: push.callID, title: title, completion: completion)
             return
         }
@@ -518,6 +521,12 @@ final class CallManager {
         kit.reportIncoming(callID: c.id, title: title, video: c.video, completion: completion)
         if push.callerID != 0 { users.ensure([push.callerID]) }
         Task { await reconcile() }
+    }
+
+    /// The launch build has calls one to one only: a call in a chat known to be a group, a channel
+    /// or a server's doesn't ring (Android `allowed`). A chat the list doesn't know yet still rings.
+    private func allowed(_ conversationID: Int64) -> Bool {
+        !Launch.mvp || describe?(conversationID)?.personal != false
     }
 
     /// The person, or the group title for a group call.
@@ -618,6 +627,8 @@ final class CallManager {
 
     /// Joins a server voice channel (leaving the current room first).
     func joinVoiceChannel(serverID: Int64, channelID: Int64, name: String) {
+        // The launch build has no voice channels.
+        guard !Launch.mvp else { return }
         if let a = active, a.conversationID == channelID {
             showRoomSheet = true
             return
