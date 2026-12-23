@@ -611,6 +611,16 @@ final class AppModel {
         Task {
             do {
                 let target = try await client.resolveLink(path)
+                // The launch build has no servers, stickers or GIF: their links say so instead of opening.
+                if Launch.mvp {
+                    switch target.kind {
+                    case .server?, .invite?, .stickerSet?, .gifPack?:
+                        showToast("Такие ссылки откроются в следующих версиях Cordice")
+                        return
+                    default:
+                        break
+                    }
+                }
                 switch target.kind {
                 case .user(let u)?:
                     users.remember(u)

@@ -101,7 +101,8 @@ struct SearchPanel: View {
     var body: some View {
         List {
             NavChips(
-                items: SearchKind.allCases.map { NavChip(id: $0.rawValue, title: $0.title) },
+                // The launch build has no servers: no «Серверы» tab.
+                items: SearchKind.allCases.filter { !(Launch.mvp && $0 == .servers) }.map { NavChip(id: $0.rawValue, title: $0.title) },
                 selected: Binding(
                     get: { quick == nil ? kind.rawValue : -1 },
                     set: { kind = SearchKind(rawValue: $0) ?? .all; quick = nil }
@@ -138,7 +139,7 @@ struct SearchPanel: View {
     private var content: some View {
         if quick != nil || kind == .files {
             filtered
-        } else if q.isEmpty && kind == .servers {
+        } else if !Launch.mvp && q.isEmpty && kind == .servers {
             catalog
         } else if q.isEmpty {
             start
@@ -456,14 +457,19 @@ struct SearchPanel: View {
     // MARK: Matching
 
     private var peopleOn: Bool { kind == .all || kind == .people }
-    private var serversOn: Bool { kind == .all || kind == .servers }
+    private var serversOn: Bool { !Launch.mvp && (kind == .all || kind == .servers) }
+
+    /// The launch build has no bots: a chat with one is not found.
+    private var searchableChats: [ChatSummary] {
+        Launch.mvp ? app.chats.chats.filter { $0.peer?.isBot != true } : app.chats.chats
+    }
 
     /// The last five chats and servers with activity.
     private var recentPlaces: [SearchRecentPlace] {
-        let chats = app.chats.chats.filter { $0.peer?.isSystem != true }.map {
+        let chats = searchableChats.filter { $0.peer?.isSystem != true }.map {
             SearchRecentPlace(kind: .chat($0), date: $0.sortDate)
         }
-        let servers = app.servers.servers.map { server in
+        let servers = (Launch.mvp ? [] : app.servers.servers).map { server in
             SearchRecentPlace(kind: .server(server), date: server.channels.compactMap { app.chats.channelActivity[$0.id] }.max() ?? .distantPast)
         }
         return Array((chats + servers).sorted { $0.date > $1.date }.prefix(5))
@@ -471,7 +477,7 @@ struct SearchPanel: View {
 
     private var matchingChats: [ChatSummary] {
         guard peopleOn else { return [] }
-        return app.chats.chats.filter { chat in
+        return searchableChats.filter { chat in
             chat.title.lowercased().contains(q) || (chat.peer?.username.lowercased().contains(q) ?? false)
         }
     }
@@ -549,7 +555,7 @@ struct SearchPanel: View {
         publicServers = []
         byNick = nil
         let client = app.connection.client
-        if q.isEmpty && kind == .servers {
+        if !Launch.mvp && q.isEmpty && kind == .servers {
             publicServers = (try? await client.searchPublicServers(nil, limit: 30)) ?? []
             return
         }
@@ -560,7 +566,9 @@ struct SearchPanel: View {
         guard !Task.isCancelled else { return }
         for user in foundPeople { app.users.remember(user) }
         people = foundPeople
-        let foundServers = (try? await client.searchPublicServers(q)) ?? []
+        // The launch build has no public servers to find.
+        var foundServers: [Cordice_V1_ServerPreview] = []
+        if !Launch.mvp { foundServers = (try? await client.searchPublicServers(q)) ?? [] }
         guard !Task.isCancelled else { return }
         publicServers = foundServers
         // An exact @nick when the server search found nobody.

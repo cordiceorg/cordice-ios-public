@@ -54,6 +54,10 @@ struct MeSearchItem: Identifiable, Hashable {
         if MeLanguage.offered {
             list.append(.init(title: "Язык", path: "Я", page: .language, keywords: ["language", "русский"]))
         }
+        // The launch build has no servers, nameplates, stickers or GIF.
+        if Launch.mvp {
+            list.removeAll { $0.page == .notificationsServers || $0.page == .stickers || $0.title == "Плашка и тег" }
+        }
         return list
     }
 }

@@ -196,7 +196,8 @@ struct GroupInfoView: View {
                     }
                 }
                 ProfileActionTile(symbol: "magnifyingglass", title: "Поиск") { searching = true }
-                if !isBroadcast {
+                // The launch build has no group calls.
+                if !isBroadcast && !Launch.mvp {
                     ProfileActionTile(symbol: "phone.fill", title: "Звонок") { call() }
                 }
                 ProfileMenuTile(symbol: "ellipsis", title: "Ещё") {

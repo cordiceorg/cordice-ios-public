@@ -85,7 +85,7 @@ struct MeTab: View {
     private var settings: some View {
         if let me = MeIdentity(app) {
             Section {
-                MeCard(me: me, presence: app.contacts.myPresence, hasStory: app.stories.hasStories(me.id)) { action in
+                MeCard(me: me, presence: app.contacts.myPresence, hasStory: !Launch.mvp && app.stories.hasStories(me.id)) { action in
                     switch action {
                     case .profile: app.push(.settings(.profile))
                     case .edit: app.push(.settings(.edit))
@@ -113,8 +113,11 @@ struct MeTab: View {
             Button { app.openSaved() } label: {
                 MeRowLabel(title: "Избранное", symbol: "bookmark.fill", tint: MeTile.sky)
             }
-            Button { app.tab = .calls } label: {
-                MeRowLabel(title: "Звонки", symbol: "phone.fill", tint: MeTile.green)
+            // The launch build has no «Звонки» tab to open.
+            if !Launch.mvp {
+                Button { app.tab = .calls } label: {
+                    MeRowLabel(title: "Звонки", symbol: "phone.fill", tint: MeTile.green)
+                }
             }
             link(.devices, "Устройства", "laptopcomputer.and.iphone", MeTile.orange, value: sessionsCount.map(String.init))
             // Layer 25: only when the server keeps folders.
@@ -131,7 +134,10 @@ struct MeTab: View {
             link(.data, "Память и загрузки", "internaldrive.fill", MeTile.lime)
             link(.appearance, "Внешний вид", "paintbrush.fill", MeTile.pink, value: MeFormat.themeName(app))
             link(.energy, "Экономия энергии", "battery.75percent", MeTile.amber, value: EnergySaver.shared.saving ? "Вкл" : "Выкл")
-            link(.stickers, "Стикеры, эмодзи и GIF", "face.smiling.inverse", MeTile.orange)
+            // The launch build has no stickers and GIF.
+            if !Launch.mvp {
+                link(.stickers, "Стикеры, эмодзи и GIF", "face.smiling.inverse", MeTile.orange)
+            }
             // Layer 25: shown once a second translation of the app is complete.
             if MeLanguage.offered {
                 link(.language, "Язык", "globe", MeTile.violet, value: MeLanguage.name(MeLanguage.current))

@@ -657,7 +657,8 @@ struct ChatBubbleRow: View {
                     ChatInlineKeyboard(message: message, keyboard: keyboard)
                         .allowsHitTesting(interactive)
                 }
-                if let thread = message.thread {
+                // The launch build has no threads and no channel comments.
+                if !Launch.mvp, let thread = message.thread {
                     ChatThreadChip(thread: thread) { if interactive { actions.openThread(message) } }
                 }
                 // Inside the bubble when there is one (Telegram); under a sticker / video message /
@@ -814,7 +815,8 @@ struct ChatBubble: View {
                 .padding(.top, 6)
                 .chatBubblePart(.fill)
             }
-            if let story = message.storyReply {
+            // The launch build has no stories: a story reply shows as a plain message.
+            if !Launch.mvp, let story = message.storyReply {
                 ChatQuote(author: app.users.name(story.ownerID), text: "История", onAccent: onAccent, symbol: "circle.dashed")
                     .onTapGesture { if interactive { actions.openStory(story.ownerID) } }
                     .padding(.horizontal, 6)
@@ -1181,7 +1183,7 @@ struct ChatFeedRow: View {
                             .foregroundStyle(Cd.danger)
                             .buttonStyle(.plain)
                     }
-                    if interactive, let thread = message.thread {
+                    if !Launch.mvp, interactive, let thread = message.thread {
                         ChatThreadChip(thread: thread) { actions.openThread(message) }
                     }
                 }

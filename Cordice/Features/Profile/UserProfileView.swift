@@ -514,7 +514,7 @@ private struct UserProfileHeader: View {
     var info: UserInfo
 
     var body: some View {
-        let stories = app.stories.hasStories(user.id)
+        let stories = !Launch.mvp && app.stories.hasStories(user.id)
         let unseen = stories && app.stories.hasUnseen(user.id)
         let presence = app.users.presence[user.id]
         let seen = app.users.lastSeenText(user.id)
