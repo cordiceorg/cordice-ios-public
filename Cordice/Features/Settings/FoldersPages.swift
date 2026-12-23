@@ -2,7 +2,7 @@ import CordiceKit
 import SwiftUI
 
 // «Папки с чатами» (layer 25): my folders on the server (create,
-// reorder, delete), ready ones to add, and the editor — name and emoji, which kinds of chats and
+// reorder, delete), ready ones to add, and the editor — the name (no icon), which kinds of chats and
 // which chats go in, what stays out.
 
 struct MeFoldersPage: View {
@@ -112,7 +112,7 @@ struct MeFoldersPage: View {
     }
 
     static func title(_ f: Cordice_V1_ChatFolder) -> String {
-        f.hasEmoji && !f.emoji.isEmpty ? "\(f.emoji) \(f.title)" : f.title
+        f.title
     }
 
     /// «Группы, Каналы · 3 чата».
@@ -147,7 +147,7 @@ struct MeFoldersPage: View {
     }
 }
 
-/// One folder: name (≤ 12) and an emoji, «Включить» (kinds + chats), «Не включать» (muted, read,
+/// One folder: name (≤ 12, no icon, as in Telegram), «Включить» (kinds + chats), «Не включать» (muted, read,
 /// archived + chats), and «Удалить папку». Saved with `folders.save` («Готово»).
 struct MeFolderEditorPage: View {
     let folder: Cordice_V1_ChatFolder?
@@ -157,7 +157,6 @@ struct MeFolderEditorPage: View {
     @State private var draft = Cordice_V1_ChatFolder()
     @State private var filled = false
     @State private var busy = false
-    @State private var emojiOpen = false
     @State private var picking: Bool?
     @State private var confirmDelete = false
 
@@ -165,22 +164,7 @@ struct MeFolderEditorPage: View {
         List {
             Section {
                 HStack(spacing: 10) {
-                    Button { emojiOpen = true } label: {
-                        Group {
-                            if draft.hasEmoji, !draft.emoji.isEmpty {
-                                EmojiImage(draft.emoji, size: 24)
-                            } else {
-                                Image(systemName: "folder.fill")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(Cd.accentInk)
-                            }
-                        }
-                        .frame(width: 36, height: 36)
-                        .background(Cd.n3, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Значок папки")
-                    TextField("Название", text: Binding(
+                    TextField("Например, Работа", text: Binding(
                         get: { draft.title },
                         set: { draft.title = String($0.prefix(FoldersStore.maxTitle)) }
                     ))
@@ -190,7 +174,7 @@ struct MeFolderEditorPage: View {
                         .monospacedDigit()
                 }
             } header: {
-                Text("Название и значок")
+                Text("Название папки")
             }
             .meRow()
 
@@ -263,30 +247,6 @@ struct MeFolderEditorPage: View {
             guard !filled else { return }
             filled = true
             if let folder { draft = folder }
-        }
-        .sheet(isPresented: $emojiOpen) {
-            NavigationStack {
-                EmojiPicker(onPick: { e in
-                    draft.emoji = e
-                    emojiOpen = false
-                }, selected: draft.hasEmoji ? [draft.emoji] : [])
-                .navigationTitle("Значок папки")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if draft.hasEmoji {
-                        ToolbarItem(placement: .destructiveAction) {
-                            Button("Убрать") {
-                                draft.clearEmoji()
-                                emojiOpen = false
-                            }
-                        }
-                    }
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Отмена") { emojiOpen = false }
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { picking.map(MePickTarget.init) }, set: { picking = $0?.include })) { target in
             MeChatsMultiPicker(
