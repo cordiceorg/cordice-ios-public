@@ -712,6 +712,8 @@ final class AppModel {
         bots.reset()
         stickers.reset()
         folders.reset()
+        // The chats this account saw encrypted are forgotten with the account.
+        SealedConversations.shared.erase()
         users.reset()
         chatsPath = []
         callsPath = []

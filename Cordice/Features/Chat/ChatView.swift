@@ -1349,7 +1349,7 @@ struct ChatConversationView: View {
                     .padding(12)
             } else if e2ee {
                 // iOS cannot encrypt yet: the chat is read-only here.
-                Text("Чат защищён сквозным шифрованием. На iPhone писать в него пока нельзя — откройте Cordice в браузере или на Android")
+                Text(SealedConversations.readOnlyText)
                     .font(.cdFootnote)
                     .foregroundStyle(Cd.inkFaint)
                     .multilineTextAlignment(.center)

@@ -55,6 +55,7 @@ public actor RpcClient {
     public init(options: RpcOptions, credentials: Credentials?, transport: @escaping TransportFactory = { WebSocketTransport(url: $0) }) {
         self.options = options
         self.credentials = credentials
+        SealedConversations.shared.use(account: credentials?.userID)
         self.makeTransport = transport
         let (stream, continuation) = AsyncStream.makeStream(of: RpcEvent.self)
         events = stream
@@ -112,13 +113,12 @@ public actor RpcClient {
         timeout: TimeInterval? = nil
     ) async throws -> Response {
         // iOS cannot encrypt yet: nothing goes into an end-to-end encrypted chat as plain text.
-        if let target = SealedConversations.target(of: request), SealedConversations.shared.contains(target) {
-            throw RpcError.client(method.rawValue, RpcError.ClientType.sealed, "Этот чат защищён сквозным шифрованием. На iPhone писать в него пока нельзя")
-        }
+        let target = SealedConversations.target(of: request)
+        if let target, SealedConversations.shared.contains(target) { throw Self.sealedError(method.rawValue) }
         let payload: Data = try request.serializedBytes()
         let data: Data
         do {
-            data = try await perform(method.rawValue, payload, retryable: method.isRetryable, internal: false, timeout: timeout)
+            data = try await perform(method.rawValue, payload, retryable: method.isRetryable, internal: false, timeout: timeout, target: target)
         } catch let e as RpcError {
             // Layer 21: an «18+» space — the app asks «мне есть 18» or says where to allow it (not on iOS).
             if e.type == "AGE_RESTRICTED" || e.type == "AGE_RESTRICTED_HIDDEN" {
@@ -142,6 +142,8 @@ public actor RpcClient {
         var wireID: UInt64 = 0
         var continuation: CheckedContinuation<Data, Error>?
         var timer: Task<Void, Never>?
+        /// The chat this call puts content into (`SealedConversations.target`), checked again before each send.
+        var target: Int64?
 
         init(key: Int, method: String, payload: Data, retryable: Bool, isInternal: Bool) {
             self.key = key
@@ -166,11 +168,15 @@ public actor RpcClient {
         as _: Response.Type = Response.self
     ) async throws -> Response {
         let payload: Data = try request.serializedBytes()
-        let data = try await perform(method.rawValue, payload, retryable: false, internal: true, timeout: nil)
+        let data = try await perform(method.rawValue, payload, retryable: false, internal: true, timeout: nil, target: nil)
         return try decode(Response.self, data, method: method.rawValue)
     }
 
-    private func perform(_ method: String, _ payload: Data, retryable: Bool, internal: Bool, timeout: TimeInterval?) async throws -> Data {
+    static func sealedError(_ method: String) -> RpcError {
+        RpcError.client(method, RpcError.ClientType.sealed, SealedConversations.readOnlyText)
+    }
+
+    private func perform(_ method: String, _ payload: Data, retryable: Bool, internal: Bool, timeout: TimeInterval?, target: Int64?) async throws -> Data {
         if stopped { throw RpcError.client(method, RpcError.ClientType.closed, "Клиент закрыт") }
         try Task.checkCancellation()
         nextKey += 1
@@ -179,6 +185,7 @@ public actor RpcClient {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
                 let call = PendingCall(key: key, method: method, payload: payload, retryable: retryable, isInternal: `internal`)
+                call.target = target
                 call.continuation = continuation
                 calls[key] = call
                 call.timer = Task { [weak self] in
@@ -215,6 +222,12 @@ public actor RpcClient {
         }
         // A handshake call on a dead socket: its timeout fails it.
         guard socketOpen else { return }
+        // Last check, also for calls that waited for the connection or are sent again after a reconnect:
+        // the chat may have turned out encrypted meanwhile.
+        if let target = call.target, SealedConversations.shared.contains(target) {
+            settle(key, .failure(Self.sealedError(call.method)))
+            return
+        }
         lastWireID += 1
         call.wireID = lastWireID
         call.attempts += 1
@@ -318,6 +331,7 @@ public actor RpcClient {
         let refresh = s.hasRefreshToken ? s.refreshToken : credentials?.refreshToken
         let switchedUser = credentials?.userID != s.user.id
         credentials = Credentials(accessToken: s.accessToken, refreshToken: refresh, userID: s.user.id)
+        SealedConversations.shared.use(account: s.user.id)
         if switchedUser { resetTrackers() }
         sink.yield(.credentials(credentials))
         if s.hasFutureAuthToken { sink.yield(.futureAuthToken(s.futureAuthToken)) }
