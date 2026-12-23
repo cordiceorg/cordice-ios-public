@@ -94,6 +94,8 @@ extension ChatFormat {
     /// sticker's emoji when its picture is known (an edit may have moved the text under them).
     @MainActor static func customRanges(_ m: ChatMessage, stickers: StickersStore) -> [(range: Range<String.Index>, id: Int64)] {
         var out: [(range: Range<String.Index>, id: Int64)] = []
+        // The launch build has no custom emoji: the fallback emoji stays as text.
+        guard !Launch.mvp else { return out }
         var end = m.text.startIndex
         for r in m.customEmoji {
             guard let range = r.range(in: m.text), range.lowerBound >= end else { continue }
@@ -175,6 +177,6 @@ private struct CustomEmojiLoader: ViewModifier {
 extension View {
     /// Resolves and loads the pictures of a message's custom emoji (batched by the store).
     func customEmojiLoader(_ m: ChatMessage, stickers: StickersStore) -> some View {
-        modifier(CustomEmojiLoader(ids: m.customEmoji.map(\.id), stickers: stickers))
+        modifier(CustomEmojiLoader(ids: Launch.mvp ? [] : m.customEmoji.map(\.id), stickers: stickers))
     }
 }

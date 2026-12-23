@@ -159,6 +159,8 @@ targets:
         # donates an incoming INSendMessageIntent, see NotificationService.swift.
         NSUserActivityTypes:
           - INSendMessageIntent
+        # Launch mode (Launch.swift): `mvp` hides what is not shipped at launch, `full` shows everything.
+        CordiceLaunch: $(CORDICE_LAUNCH)
     entitlements:
       path: Cordice/Cordice.entitlements
       properties:
@@ -180,6 +182,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # `mvp` (the launch build) or `full`; read at run time from Info.plist (CordiceLaunch).
+        CORDICE_LAUNCH: mvp
       configs:
         Release:
           APS_ENVIRONMENT: production

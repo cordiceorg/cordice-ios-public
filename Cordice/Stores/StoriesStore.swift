@@ -80,6 +80,8 @@ final class StoriesStore {
     }
 
     func refresh() async {
+        // The launch build has no stories: the feed is never asked.
+        guard !Launch.mvp else { return }
         do {
             let list = try await connection.client.storiesFeed()
             for us in list { users.remember(us.user) }

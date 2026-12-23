@@ -188,19 +188,24 @@ enum Appearance {
     /// Accent presets of the Android «Внешний вид» page (0 = the default).
     static let accents: [UInt32] = [0, 0x2F80ED, 0x14A3A3, 0x2FA85F, 0xE0A526, 0xF08A24, 0xE5484D, 0xD8569A]
 
+    // The launch build offers no choice of accent, black theme or bubble radius: the defaults
+    // are read whatever was saved before (Android `MainActivity`).
     static var accent: UInt32 {
-        get { UInt32(UserDefaults.standard.integer(forKey: accentKey)) }
+        get { Launch.mvp ? 0 : UInt32(UserDefaults.standard.integer(forKey: accentKey)) }
         set { UserDefaults.standard.set(Int(newValue), forKey: accentKey) }
     }
 
     static var amoled: Bool {
-        get { UserDefaults.standard.bool(forKey: amoledKey) }
+        get { !Launch.mvp && UserDefaults.standard.bool(forKey: amoledKey) }
         set { UserDefaults.standard.set(newValue, forKey: amoledKey) }
     }
 
     static var bubbleRadius: CGFloat {
         // Telegram's main bubble radius.
-        get { let v = UserDefaults.standard.double(forKey: bubbleKey); return v == 0 ? 16 : v }
+        get {
+            let v = Launch.mvp ? 0 : UserDefaults.standard.double(forKey: bubbleKey)
+            return v == 0 ? 16 : v
+        }
         set { UserDefaults.standard.set(Double(newValue), forKey: bubbleKey) }
     }
 

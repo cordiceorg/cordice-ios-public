@@ -252,7 +252,8 @@ struct ChatComposerBar: View {
                     showAttach = false
                 },
                 // Paperclip bots this chat allows; one opens its Mini App once the sheet is gone.
-                bots: app.bots.attachBots(for: store.summary),
+                // The launch build has no bots.
+                bots: Launch.mvp ? [] : app.bots.attachBots(for: store.summary),
                 onBot: { b in
                     let conversationID = store.route.conversationID
                     afterAttach = {
@@ -261,7 +262,7 @@ struct ChatComposerBar: View {
                     showAttach = false
                 }
             )
-            .onAppear { app.bots.loadAttachMenu() }
+            .onAppear { if !Launch.mvp { app.bots.loadAttachMenu() } }
         }
     }
 
@@ -600,8 +601,11 @@ struct ChatComposerBar: View {
                     } label: {
                         Label("Отправить без звука", systemImage: "bell.slash")
                     }
-                    Button(action: onSchedule) {
-                        Label("Отправить позже", systemImage: "clock")
+                    // The launch build has no scheduled messages.
+                    if !Launch.mvp {
+                        Button(action: onSchedule) {
+                            Label("Отправить позже", systemImage: "clock")
+                        }
                     }
                 } label: {
                     sendIcon("arrow.up")

@@ -25,6 +25,9 @@ struct MeAppearancePage: View {
         }
     }
 
+    /// The launch build: system (the default), light and dark — nothing else to tune.
+    private static var themeChoices: [ThemeChoice] { Launch.mvp ? [.system, .light, .dark] : ThemeChoice.allCases }
+
     @Environment(AppModel.self) private var app
     @State private var textScale = Double(Appearance.textScale)
     @State private var bubble = Double(Appearance.bubbleRadius)
@@ -39,7 +42,7 @@ struct MeAppearancePage: View {
 
             Section("Тема") {
                 HStack(spacing: 8) {
-                    ForEach(ThemeChoice.allCases, id: \.self) { t in
+                    ForEach(Self.themeChoices, id: \.self) { t in
                         themeTile(t)
                     }
                 }
@@ -47,16 +50,18 @@ struct MeAppearancePage: View {
             }
             .meRow()
 
-            Section("Акцент") {
-                HStack {
-                    ForEach(Appearance.accents, id: \.self) { a in
-                        accentDot(a)
-                        if a != Appearance.accents.last { Spacer(minLength: 0) }
+            if !Launch.mvp {
+                Section("Акцент") {
+                    HStack {
+                        ForEach(Appearance.accents, id: \.self) { a in
+                            accentDot(a)
+                            if a != Appearance.accents.last { Spacer(minLength: 0) }
+                        }
                     }
+                    .padding(.vertical, 6)
                 }
-                .padding(.vertical, 6)
+                .meRow()
             }
-            .meRow()
 
             Section("Текст") {
                 VStack(alignment: .leading, spacing: 6) {
@@ -73,15 +78,17 @@ struct MeAppearancePage: View {
                         Text("A").font(.system(size: 20)).foregroundStyle(Cd.inkFaint)
                     }
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    LabeledContent("Скругление пузырей") {
-                        Text("\(Int(bubble))").monospacedDigit().foregroundStyle(Cd.inkFaint)
+                if !Launch.mvp {
+                    VStack(alignment: .leading, spacing: 6) {
+                        LabeledContent("Скругление пузырей") {
+                            Text("\(Int(bubble))").monospacedDigit().foregroundStyle(Cd.inkFaint)
+                        }
+                        Slider(value: $bubble, in: 6...24, step: 2, onEditingChanged: { editing in
+                            if !editing { commitBubble() }
+                        })
+                        .tint(Cd.accent)
+                        .accessibilityLabel("Скругление пузырей")
                     }
-                    Slider(value: $bubble, in: 6...24, step: 2, onEditingChanged: { editing in
-                        if !editing { commitBubble() }
-                    })
-                    .tint(Cd.accent)
-                    .accessibilityLabel("Скругление пузырей")
                 }
             }
             .meRow()
@@ -98,22 +105,24 @@ struct MeAppearancePage: View {
             }
             .meRow()
 
-            Section {
-                Picker("Иконки", selection: Binding(
-                    get: { Appearance.iconStyle },
-                    set: { Appearance.iconStyle = $0; app.appearanceRevision += 1 }
-                )) {
-                    ForEach(IconStyle.allCases) { style in
-                        Text(style.title).tag(style)
+            if !Launch.mvp {
+                Section {
+                    Picker("Иконки", selection: Binding(
+                        get: { Appearance.iconStyle },
+                        set: { Appearance.iconStyle = $0; app.appearanceRevision += 1 }
+                    )) {
+                        ForEach(IconStyle.allCases) { style in
+                            Text(style.title).tag(style)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Иконки")
+                } footer: {
+                    Text("Контурные — выбранное залито; залитые — все значки плотные.")
                 }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Иконки")
-            } footer: {
-                Text("Контурные — выбранное залито; залитые — все значки плотные.")
+                .meRow()
             }
-            .meRow()
 
             Section {
                 NavigationLink(value: AppRoute.settings(.dock)) {

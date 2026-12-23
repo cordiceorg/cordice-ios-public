@@ -53,15 +53,18 @@ struct ContactsTab: View {
         List {
             if query.isEmpty {
                 Section {
-                    Button { showRequests = true } label: {
-                        HStack(spacing: 12) {
-                            ContactsActionIcon(symbol: "person.badge.plus")
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Заявки в друзья").foregroundStyle(Cd.ink)
-                                Text(requestsSubtitle).font(.cdFootnote).foregroundStyle(Cd.inkFaint).lineLimit(1)
+                    // The launch build: only when someone has sent a request (people are added at once).
+                    if !Launch.mvp || !app.contacts.incoming.isEmpty {
+                        Button { showRequests = true } label: {
+                            HStack(spacing: 12) {
+                                ContactsActionIcon(symbol: "person.badge.plus")
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Заявки в друзья").foregroundStyle(Cd.ink)
+                                    Text(requestsSubtitle).font(.cdFootnote).foregroundStyle(Cd.inkFaint).lineLimit(1)
+                                }
+                                Spacer()
+                                UnreadBadge(count: app.contacts.incomingCount)
                             }
-                            Spacer()
-                            UnreadBadge(count: app.contacts.incomingCount)
                         }
                     }
                     Button { showAdd = true } label: {

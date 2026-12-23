@@ -56,7 +56,8 @@ struct CallOverlay: View {
             app.calls.describe = { [weak app] id in
                 guard let app else { return nil }
                 if let chat = app.chats.chat(id) {
-                    return CallsChatInfo(title: chat.title, isDirect: chat.kind == .dm, peerUserID: chat.kind == .dm ? chat.peer?.id : nil)
+                    return CallsChatInfo(title: chat.title, isDirect: chat.kind == .dm, peerUserID: chat.kind == .dm ? chat.peer?.id : nil,
+                                         personal: chat.kind == .dm || chat.kind == .secret)
                 }
                 if let ref = app.servers.channel(id) {
                     return CallsChatInfo(title: ref.channel.name, isDirect: false, peerUserID: nil)

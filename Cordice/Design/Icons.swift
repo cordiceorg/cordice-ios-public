@@ -32,7 +32,8 @@ extension Appearance {
     private static let iconStyleKey = "cordice.iconStyle.v2"
 
     static var iconStyle: IconStyle {
-        get { UserDefaults.standard.string(forKey: iconStyleKey).flatMap(IconStyle.init(rawValue:)) ?? .line }
+        // The launch build offers no icon style: outlines.
+        get { Launch.mvp ? .line : (UserDefaults.standard.string(forKey: iconStyleKey).flatMap(IconStyle.init(rawValue:)) ?? .line) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: iconStyleKey) }
     }
 }

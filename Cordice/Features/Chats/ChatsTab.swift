@@ -2,13 +2,15 @@ import CordiceKit
 import SwiftUI
 
 /// The built-in filters over the list for a server without chat folders (Android `Folder`): Все ·
-/// Личные · Группы · Серверы. With layer-25 folders (`FoldersStore`) the chips are «Все» + my
+/// Личные · Группы · Серверы (the launch build: Все · Личные · Группы · Каналы). With layer-25 folders (`FoldersStore`) the chips are «Все» + my
 /// folders instead. «Ко мне» is not a folder — it is the bell in the toolbar.
 enum ChatsFolder: Int, CaseIterable, Identifiable {
     case all
     case dms
     case groups
     case servers
+    /// The launch build's fourth filter instead of «Серверы»: channels (broadcasts).
+    case channels
 
     var id: Int { rawValue }
 
@@ -18,6 +20,7 @@ enum ChatsFolder: Int, CaseIterable, Identifiable {
         case .dms: return "Личные"
         case .groups: return "Группы"
         case .servers: return "Серверы"
+        case .channels: return "Каналы"
         }
     }
 }
@@ -88,7 +91,7 @@ struct ChatsTab: View {
                 if !on { searchKind = .all }
             }
             .toolbar {
-                if storiesFolded && !searching && !stackPeople.isEmpty {
+                if !Launch.mvp && storiesFolded && !searching && !stackPeople.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         ChatsStoriesStack(people: stackPeople) {
                             withAnimation(Cd.Motion.panel) { proxy.scrollTo(ChatsTab.storiesRowID, anchor: .top) }
@@ -174,11 +177,14 @@ struct ChatsTab: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            StoriesStrip()
-                .id(Self.storiesRowID)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+            // The launch build has no stories.
+            if !Launch.mvp {
+                StoriesStrip()
+                    .id(Self.storiesRowID)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
             Section {
                 content
             } header: {
@@ -378,7 +384,17 @@ struct ChatsTab: View {
     private var dialogsSupported: Bool { app.folders.supported }
 
     private var archivedChats: [ChatSummary] {
-        dialogsSupported ? app.chats.chats.filter(\.archived) : []
+        dialogsSupported ? listed.filter(\.archived) : []
+    }
+
+    /// The chats the list shows: the launch build has no bots, a chat with one is not listed.
+    private var listed: [ChatSummary] {
+        Launch.mvp ? app.chats.chats.filter { $0.peer?.isBot != true } : app.chats.chats
+    }
+
+    /// The launch build has no servers.
+    private var listedServers: [ServerItem] {
+        Launch.mvp ? [] : app.servers.servers
     }
 
     private var contactIDs: Set<Int64> {
@@ -397,8 +413,8 @@ struct ChatsTab: View {
     }
 
     private var entries: [ChatsEntry] {
-        let all = app.chats.chats
-        let serverRows: () -> [ChatsEntry] = { app.servers.servers.map { .server($0, lastActivity($0)) } }
+        let all = listed
+        let serverRows: () -> [ChatsEntry] = { listedServers.map { .server($0, lastActivity($0)) } }
         // Layer 25 folders.
         if let f = selectedFolder {
             let contacts = contactIDs
@@ -421,8 +437,9 @@ struct ChatsTab: View {
             switch legacy {
             case .all: return true
             case .dms: return Self.isDirect(chat)
-            case .groups: return !Self.isDirect(chat)
+            case .groups: return !Self.isDirect(chat) && !(Launch.mvp && chat.kind == .broadcast)
             case .servers: return false
+            case .channels: return chat.kind == .broadcast
             }
         }.map { .chat($0) }
         let servers: [ChatsEntry] = legacy == .servers ? serverRows() : []
@@ -432,8 +449,8 @@ struct ChatsTab: View {
     /// «Все» + my folders (layer 25, with unread counts), or the built-in filters; «Серверы @» when a
     /// server waits for me.
     private var chips: [NavChip] {
-        let chats = app.chats.chats
-        let servers = app.servers.servers
+        let chats = listed
+        let servers = listedServers
         if app.folders.supported {
             guard !app.folders.folders.isEmpty else { return [] }
             let contacts = contactIDs
@@ -453,8 +470,11 @@ struct ChatsTab: View {
             NavChip(id: ChatsFolder.dms.rawValue, title: ChatsFolder.dms.title,
                     count: chats.filter { Self.isDirect($0) && $0.unreadCount > 0 && !$0.isMuted }.count),
             NavChip(id: ChatsFolder.groups.rawValue, title: ChatsFolder.groups.title,
-                    count: chats.filter { !Self.isDirect($0) && $0.unreadCount > 0 && !$0.isMuted }.count),
-            serverChip,
+                    count: chats.filter { !Self.isDirect($0) && !(Launch.mvp && $0.kind == .broadcast) && $0.unreadCount > 0 && !$0.isMuted }.count),
+            Launch.mvp
+                ? NavChip(id: ChatsFolder.channels.rawValue, title: ChatsFolder.channels.title,
+                          count: chats.filter { $0.kind == .broadcast && $0.unreadCount > 0 && !$0.isMuted }.count)
+                : serverChip,
         ]
     }
 
@@ -621,7 +641,7 @@ private struct ChatsWelcome: View {
             VStack(spacing: 0) {
                 row("bubble.left.fill", tile: Cd.accent, title: "Написать другу", sub: "Найдите по @нику или имени")
                 Rectangle().fill(Cd.line).frame(height: 1).padding(.leading, 58)
-                row("plus", tile: Cd.success, title: "Создать группу или сервер", sub: "Для друзей, семьи или сообщества")
+                row("plus", tile: Cd.success, title: Launch.mvp ? "Создать группу или канал" : "Создать группу или сервер", sub: "Для друзей, семьи или сообщества")
             }
             .background(Cd.n2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }

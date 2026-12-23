@@ -72,6 +72,13 @@ final class ServersStore {
 
     /// One request in flight; a reload asked meanwhile runs once after it.
     func reload() async {
+        // The launch build has no servers (Android `Community` returns an empty list).
+        if Launch.mvp {
+            servers = []
+            fulls = [:]
+            loaded = true
+            return
+        }
         if isLoading {
             reloadAgain = true
             return
