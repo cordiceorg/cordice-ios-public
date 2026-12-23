@@ -221,7 +221,7 @@ struct GroupPeoplePicker: View {
             }
             Section {
                 if shownFriends.isEmpty && q.isEmpty {
-                    Text("В контактах пока никого — найди людей по @username через поиск.")
+                    Text("В контактах пока никого — найдите людей по @username через поиск.")
                         .font(.cdSubhead)
                         .foregroundStyle(Cd.inkFaint)
                 }
@@ -252,7 +252,7 @@ struct GroupPeoplePicker: View {
             }
             Button("Отмена", role: .cancel) { botAsk = nil }
         } message: { bot in
-            Text("Бот «\(UserInfo(bot).name)» принадлежит стороннему разработчику, не Cordice. Он получит все сообщения этого чата. Добавляй только ботов, которым доверяешь.")
+            Text("Бот «\(UserInfo(bot).name)» принадлежит стороннему разработчику, не Cordice. Он получит все сообщения этого чата. Добавляйте только ботов, которым доверяете.")
         }
     }
 

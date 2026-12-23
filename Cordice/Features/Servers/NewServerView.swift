@@ -2,7 +2,7 @@ import CordiceKit
 import SwiftUI
 import UIKit
 
-/// «Создай свой сервер» (MF-Servers · 01): template → for whom → name and colour → invite
+/// «Создайте свой сервер» (MF-Servers · 01): template → for whom → name and colour → invite
 /// friends. Every step is real: the template seeds the channels on the server, the invite is a
 /// real 7-day link, «Пригласить» sends it in a DM.
 struct NewServerView: View {
@@ -78,7 +78,7 @@ struct NewServerView: View {
         case .template: return "Новый сервер"
         case .audience: return "Для кого сервер?"
         case .name: return "Название и цвет"
-        case .invite: return "Позови друзей"
+        case .invite: return "Позовите друзей"
         }
     }
 
@@ -89,10 +89,10 @@ struct NewServerView: View {
         Section {
             VStack(spacing: 8) {
                 Mascot(name: "d20", size: 96)
-                Text("Создай свой сервер")
+                Text("Создайте свой сервер")
                     .font(.cdTitle)
                     .foregroundStyle(Cd.ink)
-                Text("Место для своих: каналы, голос, роли. Начни с шаблона — поменять можно всё.")
+                Text("Место для своих: каналы, голос, роли. Начните с шаблона — поменять можно всё.")
                     .font(.cdSubhead)
                     .foregroundStyle(Cd.inkMuted)
                     .multilineTextAlignment(.center)
@@ -148,7 +148,7 @@ struct NewServerView: View {
             audience(public: false, emoji: "🫶", title: "Для меня и друзей", sub: "Небольшой, все друг друга знают")
             audience(public: true, emoji: "🌍", title: "Для сообщества", sub: "Открытый, с модерацией и правилами")
         } footer: {
-            Text("Подскажем каналы и настройки. Ответ видишь только ты.")
+            Text("Подскажем каналы и настройки. Ответ видите только вы.")
         }
     }
 
@@ -197,7 +197,7 @@ struct NewServerView: View {
             Text("Название сервера")
         } footer: {
             HStack {
-                Text("Создавая сервер, ты соглашаешься с правилами сообщества Cordice.")
+                Text("Создавая сервер, вы соглашаетесь с правилами сообщества Cordice.")
                 Spacer()
                 Text("\(name.count)/100").monospacedDigit()
             }
@@ -216,7 +216,7 @@ struct NewServerView: View {
                 if let created, let item = ServerItem(created) {
                     Avatar(initials: item.initials, tone: item.tone, size: 72, square: true)
                 }
-                Text("Позови друзей")
+                Text("Позовите друзей")
                     .font(.cdTitle2)
                     .foregroundStyle(Cd.ink)
                     .multilineTextAlignment(.center)
@@ -244,7 +244,7 @@ struct NewServerView: View {
                     Label("Копировать", systemImage: "doc.on.doc")
                 }
                 if let url = URL(string: link) {
-                    ShareLink(item: url, message: Text("Заходи на «\(created?.server.name ?? name)» в Cordice")) {
+                    ShareLink(item: url, message: Text("Заходите на «\(created?.server.name ?? name)» в Cordice")) {
                         Label("Поделиться", systemImage: "square.and.arrow.up")
                     }
                 }
@@ -327,7 +327,7 @@ struct NewServerView: View {
         Task {
             do {
                 let dm = try await client.createDm(userID: userID)
-                _ = try await client.send(conversationID: dm.id, body: "Заходи на мой сервер «\(serverName)»: \(link)", nonce: UUID().uuidString)
+                _ = try await client.send(conversationID: dm.id, body: "Приглашаю на мой сервер «\(serverName)»: \(link)", nonce: UUID().uuidString)
             } catch {
                 invited.remove(userID)
                 app.showToast(userMessage(for: error), error: true)

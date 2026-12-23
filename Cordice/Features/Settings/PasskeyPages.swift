@@ -24,7 +24,7 @@ enum MePasskeys {
     static func message(_ error: Error) -> String {
         if case .server(let m)? = error as? UploadError { return m }
         if error is URLError { return "Нет связи с сервером" }
-        return "Не получилось — попробуй ещё раз"
+        return "Не получилось — попробуйте ещё раз"
     }
 }
 
@@ -83,7 +83,7 @@ struct MePasskeysPage: View {
                 } footer: {
                     Text(keys.isEmpty
                          ? "Создать ключ можно в настройках веб-версии или Cordice для компьютера."
-                         : "Смахни влево, чтобы удалить ключ. Новый ключ создаётся в веб-версии или в Cordice для компьютера.")
+                         : "Смахните влево, чтобы удалить ключ. Новый ключ создаётся в веб-версии или в Cordice для компьютера.")
                 }
                 .meRow()
             } else if failed {

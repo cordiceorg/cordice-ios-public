@@ -175,7 +175,7 @@ struct MeAdultBirthdaySheet: View {
                             error = nil
                         }
                 } header: {
-                    Text("Когда ты родился")
+                    Text("Когда вы родились")
                 } footer: {
                     if let error {
                         Text(error).foregroundStyle(Cd.danger)
@@ -187,7 +187,7 @@ struct MeAdultBirthdaySheet: View {
             }
             .meListStyle()
             .disabled(busy)
-            .navigationTitle("Подтверди возраст")
+            .navigationTitle("Подтвердите возраст")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

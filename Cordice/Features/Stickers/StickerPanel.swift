@@ -555,7 +555,7 @@ private struct ChatGifsTab: View {
                             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     } else if mine.isEmpty && (store.trending.isEmpty || !trimmed.isEmpty) && (!trimmed.isEmpty || store.gifPacks.allSatisfy { $0.gifs.isEmpty }) {
-                        message(trimmed.isEmpty ? "Здесь будут твои GIF. Отправь GIF из галереи или нажми «Сохранить GIF» на чужом." : "Ничего не нашлось")
+                        message(trimmed.isEmpty ? "Здесь будут ваши GIF. Отправьте GIF из галереи или нажмите «Сохранить GIF» на чужом." : "Ничего не нашлось")
                     } else {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 4) {
@@ -616,7 +616,7 @@ private struct ChatGifsTab: View {
 
     @ViewBuilder private var searchResults: some View {
         if searchFailed {
-            message("Гифотека не отвечает. Попробуй позже.")
+            message("Гифотека не отвечает. Попробуйте позже.")
         } else if let found, found.query == trimmed {
             if found.gifs.isEmpty {
                 message("Ничего не нашлось")
@@ -812,7 +812,7 @@ private struct ChatGifsTab: View {
                 }
             } else {
                 uploading = false
-                app.showToast("Выбери GIF или видео", error: true)
+                app.showToast("Выберите GIF или видео", error: true)
                 return
             }
             await upload(prepared)

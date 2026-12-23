@@ -215,11 +215,11 @@ struct ChatLocationViewer: View {
         .padding(.bottom, 10)
     }
 
-    /// «ул. Навои, 30 · 1,2 км от тебя · 14:03».
+    /// «ул. Навои, 30 · 1,2 км от вас · 14:03».
     private var subtitle: String {
         var parts = [place.address ?? place.coordinates]
         if let me = locator.location {
-            parts.append("\(ChatGeocoder.distanceText(ChatGeocoder.distance(me.coordinate, place.coordinate))) от тебя")
+            parts.append("\(ChatGeocoder.distanceText(ChatGeocoder.distance(me.coordinate, place.coordinate))) от вас")
         }
         if let a = place.accuracy, a > 0 { parts.append("точность \(ChatGeocoder.distanceText(a))") }
         parts.append(RuFormat.time(sentAt))

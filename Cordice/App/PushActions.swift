@@ -61,7 +61,7 @@ extension AppModel {
     private static func notifyNotSent(_ payload: PushPayload) {
         let content = UNMutableNotificationContent()
         content.title = payload.isGroup ? (payload.chatTitle ?? payload.title) : payload.title
-        content.body = "Сообщение не отправлено — открой чат и попробуй ещё раз"
+        content.body = "Сообщение не отправлено — откройте чат и попробуйте ещё раз"
         content.sound = .default
         if let id = payload.conversationID {
             content.threadIdentifier = String(id)

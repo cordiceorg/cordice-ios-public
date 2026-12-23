@@ -258,12 +258,12 @@ struct ChatAttachLocation: View {
             actionRow(
                 symbol: "location.slash.fill", tint: Cd.ink4,
                 title: "Геопозиция выключена",
-                subtitle: "Разреши её в настройках — или двигай карту и отправь точку"
+                subtitle: "Разрешите её в настройках — или двигайте карту и отправьте точку"
             ) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         } else if !moved {
-            actionRow(symbol: "location.fill", tint: Color(hex: 0x2F7CF6), title: "Ищем тебя на карте…", subtitle: "Или двигай карту и отправь точку") {}
+            actionRow(symbol: "location.fill", tint: Color(hex: 0x2F7CF6), title: "Ищем вас на карте…", subtitle: "Или двигайте карту и отправьте точку") {}
                 .disabled(true)
         }
     }

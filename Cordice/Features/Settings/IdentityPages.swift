@@ -113,7 +113,7 @@ struct MeIdentityChangePage: View {
             Button("Завершить", role: .destructive) { endOthers() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Выйдешь везде, кроме этого телефона.")
+            Text("Выйдете везде, кроме этого телефона.")
         }
     }
 
@@ -143,9 +143,9 @@ struct MeIdentityChangePage: View {
             if let error {
                 Text(error).foregroundStyle(Cd.danger)
             } else if isSame {
-                Text(isEmail ? "Это твоя текущая почта." : "Это твой текущий номер.")
+                Text(isEmail ? "Это ваша текущая почта." : "Это ваш текущий номер.")
             } else if current != nil {
-                Text("Сначала пришлём код на текущий \(isEmail ? "адрес" : "номер"), потом — на новый. Так никто не сменит его без тебя.")
+                Text("Сначала пришлём код на текущий \(isEmail ? "адрес" : "номер"), потом — на новый. Так никто не сменит его без вас.")
             } else {
                 Text("Пришлём код на \(isEmail ? "эту почту" : "этот номер"). По нему тоже можно будет входить.")
             }
@@ -204,7 +204,7 @@ struct MeIdentityChangePage: View {
                     Text("Завершить другие сеансы (\(n))").foregroundStyle(Cd.danger)
                 }
             } footer: {
-                Text("Если ты меняешь \(isEmail ? "почту" : "номер"), потому что кто-то вошёл в аккаунт, — заверши все остальные сеансы.")
+                Text("Если вы меняете \(isEmail ? "почту" : "номер"), потому что кто-то вошёл в аккаунт, — завершите все остальные сеансы.")
             }
             .meRow()
         }
@@ -263,7 +263,7 @@ struct MeIdentityChangePage: View {
             step = .done
             onDone()
         default:
-            error = "Что-то пошло не так — попробуй ещё раз"
+            error = "Что-то пошло не так — попробуйте ещё раз"
         }
     }
 

@@ -29,7 +29,7 @@ struct MePasscodePage: View {
                         .foregroundStyle(Cd.accentInk)
                         .frame(width: 64, height: 64)
                         .background(Cd.accentSoft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    Text("Код спрашивается, когда открываешь Cordice на этом iPhone. Он хранится только здесь — если забудешь, придётся выйти из аккаунта и войти снова.")
+                    Text("Код спрашивается, когда вы открываете Cordice на этом iPhone. Он хранится только здесь — если забудете, придётся выйти из аккаунта и войти снова.")
                         .font(.cdSubhead)
                         .foregroundStyle(Cd.inkMuted)
                         .multilineTextAlignment(.center)
@@ -142,7 +142,7 @@ private struct MePasscodeFlowSheet: View {
         switch step {
         case .current: return "Текущий код-пароль"
         case .new: return "Новый код-пароль"
-        case .repeatNew: return "Повтори код-пароль"
+        case .repeatNew: return "Повторите код-пароль"
         }
     }
 
@@ -167,7 +167,7 @@ private struct MePasscodeFlowSheet: View {
             return true
         case .repeatNew(let first):
             guard pin == first else {
-                error = "Коды не совпали — введи новый ещё раз"
+                error = "Коды не совпали — введите новый ещё раз"
                 next(.new)
                 return false
             }

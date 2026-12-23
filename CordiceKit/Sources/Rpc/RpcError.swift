@@ -77,7 +77,7 @@ public struct RpcError: Error, LocalizedError, Equatable, Sendable {
     }
 
     public var errorDescription: String? {
-        if message.isEmpty && isUpgradeRequired { return "Обнови Cordice, чтобы продолжить" }
+        if message.isEmpty && isUpgradeRequired { return "Обновите Cordice, чтобы продолжить" }
         if isPeerFlood { return Self.peerFloodText(message, retryAfterMs: retryAfterMs) }
         return message.isEmpty ? type : message
     }

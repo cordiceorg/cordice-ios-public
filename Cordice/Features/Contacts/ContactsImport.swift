@@ -4,7 +4,7 @@ import CryptoKit
 import SwiftUI
 import UIKit
 
-/// «Друзья из контактов» (Android setup «Найдём твоих друзей» → «N друзей уже здесь»).
+/// «Друзья из контактов» (Android setup «Найдём ваших друзей» → «N друзей уже здесь»).
 /// Runs only when tapped: asks for Contacts, hashes E.164 phones and lowercase e-mails with
 /// SHA-256 on the phone and sends only the hashes.
 struct ContactsImportSheet: View {
@@ -48,7 +48,7 @@ struct ContactsImportSheet: View {
             VStack(spacing: 16) {
                 EmptyStateView(
                     mascot: "think", title: "Нет доступа к контактам",
-                    message: "Разреши Cordice контакты в настройках iOS. Мы отправляем не сами контакты, а хэши номеров и почты."
+                    message: "Разрешите Cordice контакты в настройках iOS. Мы отправляем не сами контакты, а хэши номеров и почты."
                 )
                 PrimaryButton(title: "Открыть настройки") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -67,7 +67,7 @@ struct ContactsImportSheet: View {
             if users.isEmpty {
                 EmptyStateView(
                     mascot: "calm", title: "Пока никого",
-                    message: "Из твоих контактов в Cordice ещё никого нет. Пригласи их — ссылка во вкладке «Контакты».",
+                    message: "Из ваших контактов в Cordice ещё никого нет. Пригласите их — ссылка во вкладке «Контакты».",
                     actionTitle: "Готово", action: { dismiss() }
                 )
             } else {
@@ -80,10 +80,10 @@ struct ContactsImportSheet: View {
         VStack(spacing: 14) {
             Spacer(minLength: 0)
             Mascot(name: "think", size: 140)
-            Text("Найдём твоих друзей")
+            Text("Найдём ваших друзей")
                 .font(.cdTitle)
                 .foregroundStyle(Cd.ink)
-            Text("Cordice проверит, кто из твоей адресной книги уже здесь. Мы отправляем не сами контакты, а хэши номеров и почты. Сервер ищет совпадения и сразу забывает хэши. Найдём только тех, кто разрешил находить себя по номеру или почте.")
+            Text("Cordice проверит, кто из вашей адресной книги уже здесь. Мы отправляем не сами контакты, а хэши номеров и почты. Сервер ищет совпадения и сразу забывает хэши. Найдём только тех, кто разрешил находить себя по номеру или почте.")
                 .font(.cdSubhead)
                 .foregroundStyle(Cd.inkMuted)
                 .multilineTextAlignment(.center)

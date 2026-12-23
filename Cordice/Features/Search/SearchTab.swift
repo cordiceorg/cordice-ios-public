@@ -128,7 +128,7 @@ struct SearchPanel: View {
             Text("Например, crdc.xyz/+abc123")
         }
         .fullScreenCover(isPresented: $scanning) {
-            MeLoginScannerView(prompt: "Наведи камеру на QR-код")
+            MeLoginScannerView(prompt: "Наведите камеру на QR-код")
         }
     }
 
@@ -157,7 +157,7 @@ struct SearchPanel: View {
                     if q.isEmpty {
                         EmptyStateView(mascot: "calm", title: "Пока пусто", message: "Здесь появится «\(title.lowercased())» из всех чатов и серверов")
                     } else {
-                        EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуй по-другому написать")
+                        EmptyStateView(mascot: "think", title: "Ничего не нашлось", message: "Попробуйте по-другому написать")
                     }
                 }
                 .listRowSeparator(.hidden)
@@ -197,7 +197,7 @@ struct SearchPanel: View {
                 publicServerRow(server)
             }
         } else if publicServers.isEmpty && joining == nil {
-            EmptyStateView(mascot: "point", title: "Найди своё сообщество", message: "Ищи по названию или войди по приглашению")
+            EmptyStateView(mascot: "point", title: "Найдите своё сообщество", message: "Ищите по названию или войдите по приглашению")
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }
@@ -250,7 +250,7 @@ struct SearchPanel: View {
             .listRowBackground(Color.clear)
         }
         if kind == .people {
-            EmptyStateView(mascot: "point", title: "Люди и чаты", message: "Ищи по имени или @нику — даже тех, с кем ещё не переписывался")
+            EmptyStateView(mascot: "point", title: "Люди и чаты", message: "Ищите по имени или @нику — даже тех, с кем вы ещё не переписывались")
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }
@@ -323,11 +323,11 @@ struct SearchPanel: View {
         if nothing && (hits != nil || !(kind == .all || kind == .messages)) {
             EmptyStateView(
                 mascot: "think", title: "Ничего не нашлось",
-                message: "Попробуй по-другому написать или поищи по нику: @имя"
+                message: "Попробуйте по-другому написать или поищите по нику: @имя"
             )
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
-            ShareLink(item: "Я в Cordice — присоединяйся: https://app.cordice.org") {
+            ShareLink(item: "Я в Cordice — присоединяйтесь: https://app.cordice.org") {
                 Text("Пригласить по ссылке")
                     .font(.cdHeadline)
                     .foregroundStyle(Cd.accentInk)

@@ -243,10 +243,10 @@ struct MeStatusSheet: View {
 
     private static func hint(_ s: Cordice_V1_PresenceStatus) -> String {
         switch s {
-        case .idle: return "Видно, что ты отошёл"
-        case .dnd: return "Видно, что ты занят"
-        case .invisible: return "Для всех ты не в сети"
-        default: return "Видно, когда ты здесь"
+        case .idle: return "Видно, что вы отошли"
+        case .dnd: return "Видно, что вы заняты"
+        case .invisible: return "Для всех вы не в сети"
+        default: return "Видно, когда вы здесь"
         }
     }
 }
@@ -317,7 +317,7 @@ private struct MeCard: View {
     }
 }
 
-/// «Уже уходишь?»: «Очистить кэш» first (how much it frees), then «Выйти» with a confirmation.
+/// «Уже уходите?»: «Очистить кэш» first (how much it frees), then «Выйти» with a confirmation.
 /// The board also offers a second account, a passcode and a new number — none exist yet.
 struct MeLogoutSheet: View {
     @Environment(AppModel.self) private var app
@@ -330,7 +330,7 @@ struct MeLogoutSheet: View {
         VStack(spacing: 0) {
             Mascot(name: "dizzy", size: 120)
                 .padding(.top, 20)
-            Text("Уже уходишь?")
+            Text("Уже уходите?")
                 .font(.cdTitle)
                 .foregroundStyle(Cd.ink)
             Text("Может, подойдёт одно из этого:")
@@ -410,7 +410,7 @@ struct MeQRSheet: View {
                         .foregroundStyle(Color(hex: 0x5952D2))
                     QRCodeView(text: link)
                         .frame(width: 240, height: 240)
-                    Text("Наведи камеру — откроется профиль \(firstName) в Cordice")
+                    Text("Наведите камеру — откроется профиль \(firstName) в Cordice")
                         .font(.cdFootnote)
                         .foregroundStyle(Color(hex: 0x55546E))
                         .multilineTextAlignment(.center)
@@ -502,7 +502,7 @@ struct MeCustomStatusSheet: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Эмодзи")
-                        TextField("Что у тебя?", text: $text)
+                        TextField("Чем заняты?", text: $text)
                             .focused($focused)
                             .submitLabel(.done)
                             .onChange(of: text) { _, v in if v.count > Self.maxLength { text = String(v.prefix(Self.maxLength)) } }

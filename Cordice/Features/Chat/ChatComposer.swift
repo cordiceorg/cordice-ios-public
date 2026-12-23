@@ -610,7 +610,7 @@ struct ChatComposerBar: View {
                 }
                 .cdGlass(Circle(), tint: Cd.accent, interactive: true)
                 .accessibilityLabel("Отправить")
-                .accessibilityHint("Удерживай — без звука или позже")
+                .accessibilityHint("Удерживайте — без звука или позже")
             } else {
                 Button {
                     submit()
@@ -733,7 +733,7 @@ struct ChatComposerBar: View {
                     }
             )
             .accessibilityLabel(videoMode ? "Видеосообщение" : "Голосовое сообщение")
-            .accessibilityHint("Удерживай, чтобы записать; коснись — сменить голос и видео")
+            .accessibilityHint("Удерживайте, чтобы записать; коснитесь — сменить голос и видео")
     }
 
     /// The recording field: holding — the timer and «влево — отмена»; locked — the live bars, or
@@ -800,7 +800,7 @@ struct ChatComposerBar: View {
     /// A short tap on the mic: voice ⇄ video message (with the hint which one is on).
     private func toggleMode() {
         if roundRecorder != nil { roundMode.toggle() }
-        flashHint(videoMode ? "Удерживай, чтобы записать видеосообщение" : "Удерживай, чтобы записать голосовое")
+        flashHint(videoMode ? "Удерживайте, чтобы записать видеосообщение" : "Удерживайте, чтобы записать голосовое")
     }
 
     /// The hint above the composer for a moment.
@@ -834,7 +834,7 @@ struct ChatComposerBar: View {
             return
         default:
             gestureDone = true
-            app.showToast("Разреши доступ к микрофону в Настройках", error: true)
+            app.showToast("Разрешите доступ к микрофону в Настройках", error: true)
             return
         }
         if video, let roundRecorder {
@@ -847,7 +847,7 @@ struct ChatComposerBar: View {
                 return
             default:
                 gestureDone = true
-                app.showToast("Разреши доступ к камере в Настройках", error: true)
+                app.showToast("Разрешите доступ к камере в Настройках", error: true)
                 return
             }
             // The camera and the microphone take over: the player stops (Android).
@@ -891,7 +891,7 @@ struct ChatComposerBar: View {
             if !roundRecorder.live || roundRecorder.elapsed < 1 {
                 roundRecorder.cancel()
                 store.sendTyping(.cancel)
-                flashHint("Удерживай для записи, отпусти для отправки")
+                flashHint("Удерживайте для записи, отпустите для отправки")
                 return
             }
             roundRecorder.send()
@@ -901,7 +901,7 @@ struct ChatComposerBar: View {
         if recorder.elapsed < 1 {
             recorder.cancel()
             store.sendTyping(.cancel)
-            flashHint("Удерживай для записи, отпусти для отправки")
+            flashHint("Удерживайте для записи, отпустите для отправки")
             return
         }
         sendVoice()

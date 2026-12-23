@@ -55,7 +55,7 @@ struct CallsRoomSheet: View {
                     if app.calls.micDenied {
                         HStack(spacing: 10) {
                             Image(systemName: "mic.slash.fill").foregroundStyle(Cd.danger)
-                            Text("Нет доступа к микрофону — тебя не слышат")
+                            Text("Нет доступа к микрофону — вас не слышат")
                                 .font(.cdSubhead)
                                 .foregroundStyle(Cd.ink)
                             Spacer(minLength: 0)

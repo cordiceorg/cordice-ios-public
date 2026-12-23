@@ -439,7 +439,7 @@ private struct StoriesPeoplePicker: View {
         .listStyle(.plain)
         .overlay {
             if contacts.isEmpty {
-                EmptyStateView(symbol: "person.2", title: "Контактов пока нет", message: "Добавь друзей — и сможешь показывать истории только им")
+                EmptyStateView(symbol: "person.2", title: "Контактов пока нет", message: "Добавьте друзей — и сможете показывать истории только им")
             }
         }
         .navigationTitle("Выбранные · \(selected.count)")

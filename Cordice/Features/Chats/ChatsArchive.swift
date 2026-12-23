@@ -12,7 +12,7 @@ struct ChatsArchiveView: View {
         let rest = app.chats.chats.filter { $0.archived && !$0.isPinned }.sorted { $0.sortDate > $1.sortDate }
         List {
             if pinned.isEmpty && rest.isEmpty {
-                EmptyStateView(mascot: "calm", title: "Архив пуст", message: "Смахни чат влево в списке и выбери «В архив»")
+                EmptyStateView(mascot: "calm", title: "Архив пуст", message: "Смахните чат влево в списке и выберите «В архив»")
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }

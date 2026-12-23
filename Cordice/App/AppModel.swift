@@ -215,7 +215,7 @@ final class AppModel {
     /// Stories of this person full screen.
     var storyViewerUser: Int64?
     var showStoryComposer = false
-    /// Layer 10: someone signed in to my account elsewhere — «Новый вход — это ты?».
+    /// Layer 10: someone signed in to my account elsewhere — «Новый вход — это вы?».
     var newSession: Cordice_V1_UpdateNewSession?
     /// A sign-in QR scanned on this device, waiting for «Подтвердить вход».
     var loginToken: String?
@@ -351,10 +351,10 @@ final class AppModel {
                 for store in openChats.values.flatMap(\.values) { Task { await store.reloadLatest() } }
             }
         case .authLost:
-            notice = "Сеанс завершён — войди снова"
+            notice = "Сеанс завершён — войдите снова"
             finishSignOut()
         case .fatal(let error):
-            notice = error.message.isEmpty ? "Обнови приложение: вышла новая версия Cordice" : error.message
+            notice = error.message.isEmpty ? "Обновите приложение: вышла новая версия Cordice" : error.message
         }
     }
 

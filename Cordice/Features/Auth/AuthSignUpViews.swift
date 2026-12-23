@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Sign-up 1/3: «Как тебя зовут?» — photo (optional), first name, last name (optional).
+/// Sign-up 1/3: «Как вас зовут?» — photo (optional), first name, last name (optional).
 struct AuthNameView: View {
     @Bindable var flow: AuthFlow
     @State private var pickerItem: PhotosPickerItem?
@@ -20,7 +20,7 @@ struct AuthNameView: View {
     var body: some View {
         AuthPage {
             AuthProgress(step: 1)
-            AuthHeading(title: "Как тебя зовут?", subtitle: "Имя видят все. Фамилия — по желанию.")
+            AuthHeading(title: "Как вас зовут?", subtitle: "Имя видят все. Фамилия — по желанию.")
 
             photo
                 .frame(maxWidth: .infinity)
@@ -136,7 +136,7 @@ struct AuthNameView: View {
     }
 }
 
-/// Sign-up 2/3: «Придумай юзернейм» with the live check and free variants.
+/// Sign-up 2/3: «Придумайте юзернейм» with the live check and free variants.
 struct AuthUsernameView: View {
     var flow: AuthFlow
     @State private var name = ""
@@ -156,7 +156,7 @@ struct AuthUsernameView: View {
     var body: some View {
         AuthPage {
             AuthProgress(step: 2)
-            AuthHeading(title: "Придумай юзернейм", subtitle: "По нему тебя найдут без номера: \(CordiceLinks.profileLabel("имя"))")
+            AuthHeading(title: "Придумайте юзернейм", subtitle: "По нему вас найдут без номера: \(CordiceLinks.profileLabel("имя"))")
                 .padding(.bottom, 22)
 
             AuthFieldLabel(text: "Юзернейм")

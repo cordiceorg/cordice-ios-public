@@ -30,7 +30,7 @@ final class UserDirectory {
 
     func name(_ id: Int64?) -> String {
         guard let id else { return "Cordice" }
-        if id == connection.myUserID { return "Ты" }
+        if id == connection.myUserID { return "Вы" }
         return users[id]?.name ?? "Участник"
     }
 

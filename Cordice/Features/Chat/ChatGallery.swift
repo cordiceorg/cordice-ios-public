@@ -369,7 +369,7 @@ struct ChatAlbumViewer: View {
                         .foregroundStyle(.white)
                 }
             } else if selecting || region != nil {
-                Text(selecting ? "Выдели часть фото" : "Нажми, чтобы увидеть фото целиком")
+                Text(selecting ? "Выделите часть фото" : "Нажмите, чтобы увидеть фото целиком")
                     .font(.onest(13, relativeTo: .footnote))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)

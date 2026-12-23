@@ -95,7 +95,7 @@ struct ProblemReportView: View {
                 } header: {
                     Text("Что случилось")
                 } footer: {
-                    Text("Что делал, что ждал, что увидел — как можно подробнее.")
+                    Text("Что делали, что ждали, что увидели — как можно подробнее.")
                 }
                 Section("Снимок экрана") {
                     if let shot = draft.screenshot {
@@ -107,7 +107,7 @@ struct ProblemReportView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         Button("Убрать снимок", systemImage: "xmark", role: .destructive) { draft.screenshot = nil }
                     } else {
-                        Text("Без снимка. Чтобы приложить экран, закрой это окно, открой нужный экран и встряхни телефон.")
+                        Text("Без снимка. Чтобы приложить экран, закройте это окно, откройте нужный экран и встряхните телефон.")
                             .font(.cdSubhead)
                             .foregroundStyle(Cd.inkFaint)
                     }
@@ -146,7 +146,7 @@ struct ProblemReportView: View {
         defer { sending = false }
         let client = app.connection.client
         guard let token = await client.credentials?.accessToken else {
-            error = "Войди в аккаунт, чтобы отправить сообщение"
+            error = "Войдите в аккаунт, чтобы отправить сообщение"
             return
         }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -358,7 +358,7 @@ final class AuthFlow {
                     self.path.append(.twoFactor(ticket: t.ticket))
                 case nil:
                     self.codeState = .wrong
-                    self.codeMessage = "Сервер ответил непонятно — попробуй ещё раз"
+                    self.codeMessage = "Сервер ответил непонятно — попробуйте ещё раз"
                     self.errorTick += 1
                 }
             } catch let e as RpcError {
@@ -392,7 +392,7 @@ final class AuthFlow {
                 if case .success? = auth.kind {
                     self.successTick += 1
                 } else {
-                    self.twoFactorError = "Не получилось войти — попробуй ещё раз"
+                    self.twoFactorError = "Не получилось войти — попробуйте ещё раз"
                     self.errorTick += 1
                 }
             } catch let e as RpcError where !e.isConnectivity {
@@ -428,7 +428,7 @@ final class AuthFlow {
     func register(username: String) {
         guard !busy, termsAccepted else { return }
         guard let token = registrationToken, (registrationExpiresAt ?? .distantFuture) > Date() else {
-            error = "Время на регистрацию вышло — войди заново"
+            error = "Время на регистрацию вышло — войдите заново"
             errorTick += 1
             return
         }
@@ -526,7 +526,7 @@ final class AuthFlow {
     private static func waitText(ms: Int, email: Bool) -> String {
         let minutes = max(1, (ms + 59_999) / 60_000)
         let t = minutes >= 60 ? "\(minutes / 60) ч \(minutes % 60) мин" : "\(minutes) мин"
-        return "Чтобы защитить аккаунт, вход по \(email ? "этой почте" : "этому номеру") на паузе. Попробуй через \(t)."
+        return "Чтобы защитить аккаунт, вход по \(email ? "этой почте" : "этому номеру") на паузе. Попробуйте через \(t)."
     }
 
     // MARK: Plumbing

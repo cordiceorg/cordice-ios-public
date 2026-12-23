@@ -26,7 +26,7 @@ struct MeDeleteAccountPage: View {
                         .frame(width: 72, height: 72)
                         .background(Cd.dangerSoft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     if let scheduled = state?.hasDeletion == true ? state?.deletion : nil {
-                        Text("Аккаунт удалится \(MeFormat.when(scheduled.scheduledForMs).lowercased()). Передумал — отмени, всё останется как было.")
+                        Text("Аккаунт удалится \(MeFormat.when(scheduled.scheduledForMs).lowercased()). Передумали — отмените, всё останется как было.")
                             .font(.cdCallout)
                             .foregroundStyle(Cd.ink)
                             .multilineTextAlignment(.center)
@@ -134,8 +134,8 @@ struct MeDeleteAccountPage: View {
 
     /// The warning about what deleting the account removes and what stays.
     private var warning: String {
-        "Через \(graceText) аккаунт удалится навсегда: профиль, контакты, номер и почта. Если войдёшь раньше, удаление отменится.\n\n"
-            + "Твои сообщения в чатах с другими людьми останутся у них с подписью «Удалённый аккаунт». Если хочешь их убрать, удали их до удаления аккаунта.\n\n"
+        "Через \(graceText) аккаунт удалится навсегда: профиль, контакты, номер и почта. Если войдёте раньше, удаление отменится.\n\n"
+            + "Ваши сообщения в чатах с другими людьми останутся у них с подписью «Удалённый аккаунт». Если хотите их убрать, удалите их до удаления аккаунта.\n\n"
             + "Копии в резервных копиях исчезнут ещё через 30 дней."
     }
 
@@ -240,7 +240,7 @@ struct MeBlockedPage: View {
             }
             Section {
             } footer: {
-                Text("Заблокированные не могут писать, звонить, видеть твой статус и сторис. Они не узнают об этом.")
+                Text("Заблокированные не могут писать, звонить, видеть ваш статус и сторис. Они не узнают об этом.")
             }
         }
         .meListStyle()
@@ -324,7 +324,7 @@ struct MeDevicesPage: View {
                 // Layer 24: this sign-in still waits for «Это вы?» from another device (or 7 days).
                 if mine?.unconfirmed == true {
                     Section {
-                        Text("Этот вход ещё не подтверждён. Подтверди его на устройстве, где ты уже вошёл, или подожди 7 дней. До этого отсюда нельзя завершать другие сеансы и менять настройки безопасности.")
+                        Text("Этот вход ещё не подтверждён. Подтвердите его на устройстве, где вы уже вошли, или подождите 7 дней. До этого отсюда нельзя завершать другие сеансы и менять настройки безопасности.")
                             .font(.cdFootnote)
                             .foregroundStyle(Cd.inkMuted)
                     }
@@ -389,7 +389,7 @@ struct MeDevicesPage: View {
             Button("Завершить", role: .destructive) { resetOthers() }
             Button("Отмена", role: .cancel) {}
         } message: {
-            Text("Выйдешь везде, кроме этого телефона.")
+            Text("Выйдете везде, кроме этого телефона.")
         }
     }
 
@@ -524,7 +524,7 @@ private struct MeSessionRow: View {
                     .foregroundStyle(session.current ? Cd.success : Cd.inkFaint)
                     .lineLimit(1)
                 if session.unconfirmed && !session.current {
-                    Text("Новый вход — это ты?")
+                    Text("Новый вход — это вы?")
                         .font(.cdFootnote.weight(.semibold))
                         .foregroundStyle(Cd.warn)
                 }

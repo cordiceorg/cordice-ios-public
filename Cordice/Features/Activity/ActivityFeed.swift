@@ -98,7 +98,7 @@ struct MentionsView: View {
     }
 }
 
-/// «Алина упомянул тебя в # общий», «Тимур ответил тебе», «Макс и ещё 2 · 🔥».
+/// «Алина упомянул вас в # общий», «Тимур ответил вам», «Макс и ещё 2 · 🔥».
 struct ActivityMentionRow: View {
     @Environment(AppModel.self) private var app
     let item: ActivityStore.Item
@@ -159,9 +159,9 @@ struct ActivityMentionRow: View {
             let more = item.others > 0 ? " и ещё \(item.others)" : ""
             return who + Text(more + " · ").font(regular) + emojiText(item.emoji ?? "❤️", font: regular)
         case .reply:
-            return who + Text(" ответил тебе").font(regular)
+            return who + Text(" ответил вам").font(regular)
         case .mention:
-            return who + Text(" упомянул тебя в ").font(regular) + emojiText(channelName.map { "# \($0)" } ?? place, font: bold)
+            return who + Text(" упомянул вас в ").font(regular) + emojiText(channelName.map { "# \($0)" } ?? place, font: bold)
         }
     }
 

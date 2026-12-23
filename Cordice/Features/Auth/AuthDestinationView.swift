@@ -1,7 +1,7 @@
 import CordiceKit
 import SwiftUI
 
-/// «Твой номер» (country picker + masked number) or «Твоя почта». Long-press on the title opens
+/// «Ваш номер» (country picker + masked number) or «Ваша почта». Long-press on the title opens
 /// the server address (for testing on a dev server).
 struct AuthDestinationView: View {
     @Bindable var flow: AuthFlow
@@ -13,7 +13,7 @@ struct AuthDestinationView: View {
     var body: some View {
         AuthPage {
             AuthHeading(
-                title: flow.emailMode ? "Твоя почта" : "Твой номер",
+                title: flow.emailMode ? "Ваша почта" : "Ваш номер",
                 subtitle: flow.emailMode
                     ? "Пришлём код на неё или в Cordice на другом устройстве"
                     : "Пришлём код в SMS или в Cordice на другом устройстве"
@@ -29,7 +29,7 @@ struct AuthDestinationView: View {
                 phoneRow
             }
 
-            Text("\(flow.emailMode ? "Почта нужна" : "Номер нужен") только для входа. Кто \(flow.emailMode ? "её" : "его") видит — решаешь в настройках приватности.")
+            Text("\(flow.emailMode ? "Почта нужна" : "Номер нужен") только для входа. Кто \(flow.emailMode ? "её" : "его") видит — решаете в настройках приватности.")
                 .font(.onest(12.5, relativeTo: .caption))
                 .foregroundStyle(Cd.inkFaint)
                 .padding(.top, 10)
@@ -224,7 +224,7 @@ private struct AuthOtherWaysSheet: View {
                 .foregroundStyle(Cd.ink)
                 .padding(.top, 22)
             VStack(spacing: 0) {
-                row(symbol: "qrcode", tile: Cd.accent, title: "QR-код", sub: "С телефона или компьютера, где ты вошёл", action: onQR)
+                row(symbol: "qrcode", tile: Cd.accent, title: "QR-код", sub: "С телефона или компьютера, где вы уже вошли", action: onQR)
                 if AuthFlow.phoneSignIn || !email {
                     Divider().overlay(Cd.line).padding(.leading, 58)
                 }
