@@ -162,6 +162,13 @@ final class ChatStore {
     var myUserID: Int64? { connection.myUserID }
     var isThread: Bool { threadRootID != nil }
     var summary: ChatSummary? { chats.chat(route.conversationID) }
+    /// End-to-end encrypted: iOS cannot encrypt yet, so the chat is read-only here
+    /// (`SealedConversations` refuses every call that would put content into it).
+    var isSealed: Bool {
+        summary?.e2ee == true || route.kind == .secret
+            || SealedConversations.shared.contains(route.conversationID)
+            || messages.contains { $0.isEncrypted }
+    }
 
     func isMine(_ m: ChatMessage) -> Bool {
         m.authorID != nil && m.authorID == connection.myUserID
@@ -416,6 +423,7 @@ final class ChatStore {
     }
 
     func send(text: String, reply: ChatMessage? = nil, silent: Bool = false, customEmoji: [CustomEmojiRange] = []) {
+        guard !isSealed else { return }
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
         // Layer 19: the other quotes go with the reply they belong to.
@@ -539,6 +547,7 @@ final class ChatStore {
 
     /// Sends a sticker at once (with the reply being written, if any), shown optimistically.
     func sendSticker(_ sticker: StickerItem) {
+        guard !isSealed else { return }
         let reply = replyTo
         replyTo = nil
         var local = makeLocal(text: "", reply: reply)
@@ -550,6 +559,7 @@ final class ChatStore {
 
     /// Sends a GIF from the picker (the server keeps its own copy of the clip).
     func sendGif(_ gif: GifItem) {
+        guard !isSealed else { return }
         let reply = replyTo
         replyTo = nil
         var local = makeLocal(text: "", reply: reply)
@@ -571,6 +581,7 @@ final class ChatStore {
     /// file went up while it was recorded — only what is left is sent (or, if the stream is of no use,
     /// the whole file as usual).
     func send(file: ChatOutgoingFile, caption: String? = nil, reply: ChatMessage? = nil, stream: StreamingUpload? = nil) {
+        guard !isSealed else { return }
         var local = makeLocal(text: caption?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "", reply: reply)
         local.media = MediaRef(
             kind: file.kind, fileID: 0, reference: Data(), contentType: file.contentType, size: file.size,
@@ -586,6 +597,7 @@ final class ChatStore {
 
     /// Layer 20: 2–10 photos and videos as one album — shown at once, uploaded, then sent.
     func sendAlbum(files: [ChatOutgoingFile], caption: String? = nil, reply: ChatMessage? = nil) {
+        guard !isSealed else { return }
         guard files.count > 1 else {
             if let f = files.first { send(file: f, caption: caption, reply: reply) }
             return
@@ -882,6 +894,7 @@ final class ChatStore {
     // MARK: Reactions
 
     func toggleReaction(_ emoji: String, on message: ChatMessage) {
+        guard !isSealed else { return }
         guard !message.isLocal, let i = messages.firstIndex(where: { $0.id == message.id }) else { return }
         let had = messages[i].reactions.first { $0.emoji == emoji }?.mine ?? false
         messages[i].reactions = Self.applying(emoji, added: !had, mine: true, to: messages[i].reactions)
@@ -926,6 +939,7 @@ final class ChatStore {
 
     /// Optimistic: my choice moves the counters right away.
     func vote(_ message: ChatMessage, options: [Int]) {
+        guard !isSealed else { return }
         guard var poll = message.poll, let i = messages.firstIndex(where: { $0.id == message.id }) else { return }
         let had = poll.chosen ?? []
         for o in had where poll.counts.indices.contains(o) { poll.counts[o] = max(0, poll.counts[o] - 1) }

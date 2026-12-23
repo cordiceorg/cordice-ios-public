@@ -264,14 +264,14 @@ struct ChatConversationView: View {
     private var isSaved: Bool { chat?.isSaved == true }
     private var isSystem: Bool { peer?.isSystem == true }
     private var noForwards: Bool { chat?.noForwards == true }
-    private var e2ee: Bool { chat?.e2ee == true }
+    private var e2ee: Bool { store.isSealed }
     private var isDirect: Bool { route.kind == .dm || route.kind == .secret }
     private var isBlocked: Bool {
         guard isDirect, !isSaved, let peer else { return false }
         return app.contacts.blocked.contains(peer.id)
     }
     private var readOnlyBroadcast: Bool { chat?.kind == .broadcast && chat?.myRole == .member }
-    private var canWrite: Bool { !isSystem && !isBlocked && !readOnlyBroadcast }
+    private var canWrite: Bool { !isSystem && !isBlocked && !readOnlyBroadcast && !e2ee }
     private var canCall: Bool {
         isDirect && !isSaved && !isSystem && peer != nil && peer?.isBot != true && !store.isThread
     }
@@ -1079,7 +1079,7 @@ struct ChatConversationView: View {
             let m = t.message
             ChatMessageMenu(
                 source: t.frame,
-                reactions: m.isLocal ? nil : Array(ChatStore.quickReactions.prefix(6)),
+                reactions: m.isLocal || e2ee ? nil : Array(ChatStore.quickReactions.prefix(6)),
                 items: menuItems(m),
                 alignTrailing: store.isMine(m) && !route.isChannel,
                 onReact: { e in
@@ -1126,7 +1126,7 @@ struct ChatConversationView: View {
 
     @ViewBuilder
     private func menu(_ m: ChatMessage) -> some View {
-        if !m.isLocal {
+        if !m.isLocal && !e2ee {
             ControlGroup {
                 ForEach(ChatStore.quickReactions.prefix(6), id: \.self) { e in
                     Button {
@@ -1342,6 +1342,14 @@ struct ChatConversationView: View {
                 .buttonStyle(.glass)
             } else if isSystem {
                 Text("Это служебный чат Cordice — ответить нельзя")
+                    .font(.cdFootnote)
+                    .foregroundStyle(Cd.inkFaint)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+            } else if e2ee {
+                // iOS cannot encrypt yet: the chat is read-only here.
+                Text("Чат защищён сквозным шифрованием. На iPhone писать в него пока нельзя — откройте Cordice в браузере или на Android")
                     .font(.cdFootnote)
                     .foregroundStyle(Cd.inkFaint)
                     .multilineTextAlignment(.center)

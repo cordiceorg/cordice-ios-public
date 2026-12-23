@@ -542,6 +542,7 @@ public struct ChatMessage: Identifiable, Hashable, Sendable {
             }
             if m.hasCiphertext && !m.hasBody {
                 isEncrypted = true
+                SealedConversations.shared.seal(m.conversationID)
                 text = "Зашифрованное сообщение — пока открывается только в веб-версии"
             }
             if m.hasMedia {
@@ -731,7 +732,9 @@ public struct ChatSummary: Identifiable, Hashable, Sendable {
         }
         memberCount = Int(c.memberCount)
         serverID = c.hasServerID ? c.serverID : nil
-        e2ee = c.e2Ee
+        // Once seen encrypted, always encrypted on this device (`SealedConversations`).
+        if c.e2Ee || kind == .secret { SealedConversations.shared.seal(c.id) }
+        e2ee = c.e2Ee || kind == .secret || SealedConversations.shared.contains(c.id)
         createdAt = Date(ms: c.createdAtMs)
         lastMessageID = c.hasLastMessageID ? c.lastMessageID : nil
         lastMessage = nil
