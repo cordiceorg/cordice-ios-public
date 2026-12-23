@@ -2,10 +2,11 @@
 # The Debug build talks to the sample account inside the app (`-cordiceDemo YES`): no server, no secrets.
 name: Screenshots
 
+# Pull requests: by hand only (Actions → Screenshots → Run workflow, pick the branch). A run per push
+# would hold the few macOS runners for an hour and keep the unit tests waiting.
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
