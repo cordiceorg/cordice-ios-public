@@ -145,7 +145,7 @@ struct ProblemReportView: View {
         error = nil
         defer { sending = false }
         let client = app.connection.client
-        guard let token = await client.credentials?.accessToken else {
+        guard await client.credentials != nil else {
             error = "Войдите в аккаунт, чтобы отправить сообщение"
             return
         }
@@ -158,7 +158,8 @@ struct ProblemReportView: View {
             let body = await Task.detached(priority: .userInitiated) {
                 ProblemReportCenter.body(text: words, screenshot: shot, contactOK: contactOK, server: server, log: AppLog.tail())
             }.value
-            let number = try await RestClient(rpcURL: client.url).problemReport(body, accessToken: token)
+            let rest = RestClient(rpcURL: client.url)
+            let number = try await client.withAccessToken { try await rest.problemReport(body, accessToken: $0) }
             dismiss()
             app.showToast(number > 0 ? "Спасибо! Обращение №\(number) отправлено" : "Спасибо! Сообщение отправлено")
         } catch {

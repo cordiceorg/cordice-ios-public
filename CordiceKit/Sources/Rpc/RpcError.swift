@@ -92,6 +92,10 @@ public func userMessage(for error: Error) -> String {
         return e.errorDescription ?? "Что-то пошло не так"
     }
     if error is CancellationError { return "Отменено" }
+    // No network: say so rather than «что-то пошло не так».
+    if error is URLError { return "Нет связи с сервером" }
+    // Uploads and REST calls say what went wrong (`UploadError`).
+    if let e = error as? LocalizedError, let text = e.errorDescription, !text.isEmpty { return text }
     return "Что-то пошло не так"
 }
 
