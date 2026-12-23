@@ -245,6 +245,8 @@ final class AppModel {
     let stickers: StickersStore
     /// Layer 25: chat folders (`folders.*`).
     let folders: FoldersStore
+    /// Unsent text of each chat, on this device.
+    let drafts = DraftsStore()
     let push = PushRegistrar()
     private(set) var auth: AuthFlow
 
@@ -452,7 +454,7 @@ final class AppModel {
     // MARK: Open chats
 
     func makeChatStore(_ route: ChatRoute, threadRootID: Int64? = nil) -> ChatStore {
-        ChatStore(route: route, threadRootID: threadRootID, connection: connection, users: users, chats: chats, servers: servers)
+        ChatStore(route: route, threadRootID: threadRootID, connection: connection, users: users, chats: chats, servers: servers, drafts: drafts)
     }
 
     func attach(_ store: ChatStore) {
@@ -712,6 +714,7 @@ final class AppModel {
         bots.reset()
         stickers.reset()
         folders.reset()
+        drafts.reset()
         users.reset()
         chatsPath = []
         callsPath = []
