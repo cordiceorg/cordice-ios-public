@@ -9,10 +9,10 @@ struct MeEnergyPage: View {
         List {
             Section {
                 Toggle(isOn: $prefs.roundsAutoplay) {
-                    MeValueLabel(title: "Кружки сами", subtitle: "Крутятся без звука, пока ты листаешь чат")
+                    MeValueLabel(title: "Кружки сами", subtitle: "Крутятся без звука, пока вы листаете чат")
                 }
                 Toggle(isOn: $energy.gifAutoplay) {
-                    MeValueLabel(title: "GIF сами", subtitle: "Иначе GIF стоит на паузе, пока не нажмёшь")
+                    MeValueLabel(title: "GIF сами", subtitle: "Иначе GIF стоит на паузе, пока не нажмёте")
                 }
                 Toggle(isOn: $energy.animatedStickers) {
                     MeValueLabel(title: "Анимированные стикеры", subtitle: "Иначе стикер показывает первый кадр")
@@ -20,7 +20,7 @@ struct MeEnergyPage: View {
             } header: {
                 Text("Что играет само")
             } footer: {
-                Text("Выключи, чтобы телефон дольше работал от батареи и тратил меньше трафика.")
+                Text("Выключите, чтобы телефон дольше работал от батареи и тратил меньше трафика.")
             }
             .tint(Cd.accent)
             .meRow()

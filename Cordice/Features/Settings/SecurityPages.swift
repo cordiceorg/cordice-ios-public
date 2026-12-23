@@ -73,7 +73,7 @@ struct MeTwoFactorPage: View {
             }
             Button("Отмена", role: .cancel) {}
         } message: { what in
-            Text(what == .off ? "Введи код из приложения или резервный код" : "Старые коды перестанут работать. Введи код из приложения.")
+            Text(what == .off ? "Введите код из приложения или резервный код" : "Старые коды перестанут работать. Введите код из приложения.")
         }
     }
 
@@ -132,7 +132,7 @@ struct MeTwoFactorPage: View {
                 if !x.hasResetAtMs {
                     Button { reset() } label: {
                         MeRowLabel(title: "Нет доступа к приложению и кодам", symbol: "clock.arrow.circlepath", tint: MeTile.gray,
-                                   subtitle: "Сбросим защиту через 7 дней — неделя, чтобы отменить, если это не ты")
+                                   subtitle: "Сбросим защиту через 7 дней — неделя, чтобы отменить, если это не вы")
                     }
                 } else if Date(ms: x.resetAtMs) <= Date() {
                     Button(role: .destructive) { reset() } label: {
@@ -177,7 +177,7 @@ struct MeTwoFactorPage: View {
 
     @ViewBuilder
     private func setupSteps(_ s: Cordice_V1_TotpSetup) -> some View {
-        Section("1. Добавь Cordice в приложение") {
+        Section("1. Добавьте Cordice в приложение") {
             VStack(spacing: 12) {
                 QRCodeView(text: s.uri)
                     .frame(width: 200, height: 200)
@@ -217,7 +217,7 @@ struct MeTwoFactorPage: View {
                     error = nil
                 }
         } header: {
-            Text("2. Введи код из приложения")
+            Text("2. Введите код из приложения")
         } footer: {
             if let error { Text(error).foregroundStyle(Cd.danger) }
         }
@@ -257,7 +257,7 @@ struct MeTwoFactorPage: View {
         } header: {
             Text("Резервные коды")
         } footer: {
-            Text("Сохрани их где-нибудь надёжно: каждый код работает один раз, если телефона с приложением не окажется под рукой. Больше мы их не покажем.")
+            Text("Сохраните их где-нибудь надёжно: каждый код работает один раз, если телефона с приложением не окажется под рукой. Больше мы их не покажем.")
         }
         .meRow()
 
@@ -365,7 +365,7 @@ struct MeTwoFactorPage: View {
 /// `app.loginToken`, which shows «Войти на этом компьютере?»; a Cordice link (profile, invite,
 /// server) goes to `onLink`, or to `app.handle(url:)` once the cover is gone.
 struct MeLoginScannerView: View {
-    var prompt = "Наведи на QR-код. Открой Cordice на компьютере или в браузере — там будет код"
+    var prompt = "Наведите на QR-код. Откройте Cordice на компьютере или в браузере — там будет код"
     /// A Cordice link was scanned (called after the cover starts closing).
     var onLink: ((URL) -> Void)? = nil
     /// A sign-in code was scanned: close whatever sheet is under the camera.
@@ -395,7 +395,7 @@ struct MeLoginScannerView: View {
                     Text("Нет доступа к камере")
                         .font(.cdTitle3)
                         .foregroundStyle(.white)
-                    Text("Разреши Cordice камеру в настройках, чтобы сканировать QR-коды.")
+                    Text("Разрешите Cordice камеру в настройках, чтобы сканировать QR-коды.")
                         .font(.cdSubhead)
                         .foregroundStyle(.white.opacity(0.7))
                         .multilineTextAlignment(.center)
@@ -607,7 +607,7 @@ struct LoginConfirmSheet: View {
                     .foregroundStyle(Cd.inkMuted)
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
-                Text("Подтверждай, только если QR-код на твоём экране. Мошенники присылают такие коды под видом «проверки».")
+                Text("Подтверждайте, только если QR-код на вашем экране. Мошенники присылают такие коды под видом «проверки».")
                     .font(.cdFootnote)
                     .foregroundStyle(Cd.inkMuted)
                     .multilineTextAlignment(.center)
@@ -662,6 +662,6 @@ struct LoginConfirmSheet: View {
 
     private static func message(_ error: Error) -> String {
         let text = userMessage(for: error)
-        return text == "Что-то пошло не так" ? "Код устарел — обнови его на том устройстве" : text
+        return text == "Что-то пошло не так" ? "Код устарел — обновите его на том устройстве" : text
     }
 }

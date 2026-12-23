@@ -1078,7 +1078,7 @@ final class CallManager {
     private static func message(_ error: Error, fallback: String, calls: Bool) -> String {
         if let e = error as? RpcError {
             if e.isConnectivity { return "Нет связи с сервером" }
-            if e.isUpgradeRequired { return e.message.isEmpty ? "Обнови Cordice, чтобы звонить" : e.message }
+            if e.isUpgradeRequired { return e.message.isEmpty ? "Обновите Cordice, чтобы звонить" : e.message }
             if calls && e.type == "FORBIDDEN" { return "Звонки этому человеку закрыты его настройками" }
             if e.type == "UNAVAILABLE" || e.code == 503 { return "Звонки сейчас недоступны" }
             if !e.message.isEmpty { return e.message }

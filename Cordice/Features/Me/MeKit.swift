@@ -146,7 +146,7 @@ struct MeRetryRow: View {
 
     var body: some View {
         Button(action: retry) {
-            MeValueLabel(title: title, value: "—", subtitle: "Не загрузилось — нажми, чтобы повторить")
+            MeValueLabel(title: title, value: "—", subtitle: "Не загрузилось — нажмите, чтобы повторить")
         }
     }
 }

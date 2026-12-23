@@ -67,7 +67,7 @@ struct ContactsTab: View {
                     Button { showAdd = true } label: {
                         actionRow("magnifyingglass", "Найти людей", "По нику, номеру или QR-коду")
                     }
-                    ShareLink(item: "Я в Cordice — присоединяйся: https://app.cordice.org") {
+                    ShareLink(item: "Я в Cordice — присоединяйтесь: https://app.cordice.org") {
                         actionRow("link", "Пригласить в Cordice", "Ссылка или SMS")
                     }
                 }
@@ -116,7 +116,7 @@ struct ContactsTab: View {
                 Section {
                     EmptyStateView(
                         mascot: "point", title: "Контактов пока нет",
-                        message: "Найди друзей по нику — они появятся здесь, когда примут заявку",
+                        message: "Найдите друзей по нику — они появятся здесь, когда примут заявку",
                         actionTitle: "Найти людей", action: { showAdd = true }
                     )
                     .frame(minHeight: 320)
@@ -124,7 +124,7 @@ struct ContactsTab: View {
                 .listRowBackground(Color.clear)
             } else if !query.isEmpty && shown.isEmpty {
                 Section {
-                    Text("Никого не нашлось. Попробуй «Найти людей» — там поиск по всему Cordice.")
+                    Text("Никого не нашлось. Попробуйте «Найти людей» — там поиск по всему Cordice.")
                         .foregroundStyle(Cd.inkFaint)
                 }
                 .meRow()
@@ -514,7 +514,7 @@ struct ContactsFindPeopleSheet: View {
                     .presentationDetents([.large])
             }
             .fullScreenCover(isPresented: $scanning) {
-                MeLoginScannerView(prompt: "Наведи на QR-код профиля", onLink: { url in profile(from: url) })
+                MeLoginScannerView(prompt: "Наведите на QR-код профиля", onLink: { url in profile(from: url) })
             }
         }
     }
@@ -557,7 +557,7 @@ struct ContactsFindPeopleSheet: View {
     @ViewBuilder
     private func stateView(_ u: Cordice_V1_User) -> some View {
         if u.id == app.connection.myUserID {
-            Text("Это ты").font(.cdFootnote).foregroundStyle(Cd.inkFaint)
+            Text("Это вы").font(.cdFootnote).foregroundStyle(Cd.inkFaint)
         } else if app.contacts.isFriend(u.id) {
             Button("Написать") {
                 dismiss()

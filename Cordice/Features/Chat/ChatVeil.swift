@@ -29,7 +29,7 @@ struct ChatVeil<Content: View>: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(label ?? "Спойлер"). Нажми, чтобы открыть")
+                .accessibilityLabel("\(label ?? "Спойлер"). Нажмите, чтобы открыть")
                 .accessibilityAddTraits(.isButton)
         } else {
             content()

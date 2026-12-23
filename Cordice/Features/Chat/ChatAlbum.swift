@@ -181,7 +181,7 @@ struct ChatEditAlbumSheet: View {
                         }
                     }
                 } footer: {
-                    Text(items.count >= ChatAlbumLimits.max ? "До \(ChatAlbumLimits.max) фото — убери одно, чтобы добавить другое" : "Перетащи, чтобы поменять порядок; смахни, чтобы убрать")
+                    Text(items.count >= ChatAlbumLimits.max ? "До \(ChatAlbumLimits.max) фото — уберите одно, чтобы добавить другое" : "Перетащите, чтобы поменять порядок; смахните, чтобы убрать")
                 }
                 Section("Подпись") {
                     TextField("Подпись", text: $caption, axis: .vertical)

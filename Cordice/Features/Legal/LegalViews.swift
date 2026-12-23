@@ -61,7 +61,7 @@ struct TermsAcceptSheet: View {
                     Text("Мы обновили документы")
                         .font(.cdTitle)
                         .foregroundStyle(Cd.ink)
-                    Text("Чтобы пользоваться Cordice дальше, прими новые условия.")
+                    Text("Чтобы пользоваться Cordice дальше, примите новые условия.")
                         .font(.cdCallout)
                         .foregroundStyle(Cd.inkMuted)
                     LegalConsentCheckbox(accepted: $accepted)

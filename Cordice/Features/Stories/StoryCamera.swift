@@ -308,7 +308,7 @@ struct StoriesCameraScreen: View {
                 }
             }
             if !camera.recording {
-                Text(videoMode ? "Нажми, чтобы начать запись · до 60 секунд" : "Нажми — фото, удерживай — видео до 60 секунд")
+                Text(videoMode ? "Нажмите, чтобы начать запись · до 60 секунд" : "Нажмите — фото, удерживайте — видео до 60 секунд")
                     .font(.cdCaption)
                     .foregroundStyle(.white.opacity(0.75))
                     .multilineTextAlignment(.center)
@@ -403,7 +403,7 @@ struct StoriesCameraScreen: View {
             Text("Нет доступа к камере")
                 .font(.onest(18, .bold, relativeTo: .headline))
                 .foregroundStyle(.white)
-            Text("Разреши камеру, чтобы снять историю, или выбери фото и видео из галереи.")
+            Text("Разрешите камеру, чтобы снять историю, или выберите фото и видео из галереи.")
                 .font(.cdSubhead)
                 .foregroundStyle(.white.opacity(0.7))
                 .multilineTextAlignment(.center)
@@ -451,7 +451,7 @@ struct StoriesTrimSheet: View {
                 .font(.onest(19, .bold, relativeTo: .title3))
                 .foregroundStyle(Cd.ink)
                 .padding(.top, 22)
-            Text("В историю помещается до 60 секунд — выбери, какую минуту оставить.")
+            Text("В историю помещается до 60 секунд — выберите, какую минуту оставить.")
                 .font(.cdSubhead)
                 .foregroundStyle(Cd.inkMuted)
                 .multilineTextAlignment(.center)
@@ -477,7 +477,7 @@ struct StoriesTrimSheet: View {
                     .padding(.horizontal, 20)
             }
             if failed {
-                Text("Не получилось обрезать это видео. Выбери другое.")
+                Text("Не получилось обрезать это видео. Выберите другое.")
                     .font(.cdFootnote)
                     .foregroundStyle(Cd.danger)
                     .multilineTextAlignment(.center)

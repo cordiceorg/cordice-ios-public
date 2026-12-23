@@ -52,7 +52,7 @@ them as the `screens` artifact.
 The app connects to `AppSettings.defaultServerURL` (`wss://gw.cordice.org/rpc`, with `fallbackServerURLs` as a
 second route) in `Cordice/Core/AppSettings.swift`. To use another server:
 
-- in a Debug build: on the sign-in screen, long-press the heading («Твоя почта») and enter the server's RPC URL,
+- in a Debug build: on the sign-in screen, long-press the heading («Ваша почта») and enter the server's RPC URL,
   for example `ws://<your computer's IP>:8080/rpc`;
 - in any build: change `defaultServerURL` and `fallbackServerURLs` in `AppSettings.swift`.
 
@@ -94,7 +94,7 @@ LiveKit Swift SDK 2.x) Xcode скачает сам (Swift Package Manager).
 
 - Команда: `Config/Local.xcconfig` → `DEVELOPMENT_TEAM = ABCDE12345` (файл в .gitignore).
 - Bundle ID: `org.cordice.app` (приложение), `org.cordice.app.kit` (фреймворк),
-  `org.cordice.app.notifications` (расширение уведомлений). Если ID занят, поменяй
+  `org.cordice.app.notifications` (расширение уведомлений). Если ID занят, поменяйте
   `bundleIdPrefix` и три `PRODUCT_BUNDLE_IDENTIFIER` в `project.yml`, затем `xcodegen generate`.
 - Capabilities (прописаны в `project.yml` → entitlements/Info.plist, Xcode включит их для App ID
   при автоматической подписи):
@@ -104,7 +104,7 @@ LiveKit Swift SDK 2.x) Xcode скачает сам (Swift Package Manager).
   - **PushKit / CallKit** — отдельной capability нет: VoIP-пуши идут с тем же `aps-environment`.
   - **Communication Notifications** (`com.apple.developer.usernotifications.communication`):
     фото и имя отправителя в пуше, как в Telegram (расширение донатит `INSendMessageIntent`).
-    Без неё в provisioning profile подпись не пройдёт — либо включи её для App ID, либо убери
+    Без неё в provisioning profile подпись не пройдёт — либо включите её для App ID, либо уберите
     строку из `project.yml`: тогда уведомления показываются обычными «группа / автор / текст».
   - **Associated Domains**: `applinks:cordice.org` (ссылки cordice.org/@ник, /+код-приглашения).
     Если домен не настроен (файл apple-app-site-association на сервере, см. TestFlight и сервер ниже) —

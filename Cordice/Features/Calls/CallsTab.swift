@@ -72,13 +72,13 @@ struct CallsTab: View {
             if calls.historyLoaded && entries.isEmpty && (filter != .all || live.isEmpty) {
                 switch filter {
                 case .incoming:
-                    EmptyStateView(symbol: "phone.arrow.down.left", title: "Входящих нет", message: "Звонки тебе появятся здесь")
+                    EmptyStateView(symbol: "phone.arrow.down.left", title: "Входящих нет", message: "Звонки вам появятся здесь")
                 case .outgoing:
-                    EmptyStateView(symbol: "phone.arrow.up.right", title: "Исходящих нет", message: "Позвони другу — звонок появится здесь")
+                    EmptyStateView(symbol: "phone.arrow.up.right", title: "Исходящих нет", message: "Позвоните другу — звонок появится здесь")
                 case .missed:
-                    EmptyStateView(symbol: "checkmark.circle", title: "Пропущенных нет", message: "Если не успеешь ответить, звонок появится здесь")
+                    EmptyStateView(symbol: "checkmark.circle", title: "Пропущенных нет", message: "Если не успеете ответить, звонок появится здесь")
                 case .all:
-                    EmptyStateView(symbol: "phone", title: "Нет звонков", message: "Позвони другу — история появится здесь")
+                    EmptyStateView(symbol: "phone", title: "Нет звонков", message: "Позвоните другу — история появится здесь")
                 }
             } else if !calls.historyLoaded {
                 ProgressView()
@@ -171,7 +171,7 @@ private struct CallsLiveRow: View {
                     .font(.onest(13, .medium, relativeTo: .footnote))
                     .foregroundStyle(Cd.inkMuted)
                 Spacer()
-                Button(here ? "Ты здесь" : "Войти") {
+                Button(here ? "Вы здесь" : "Войти") {
                     if here {
                         app.calls.openActive()
                     } else {

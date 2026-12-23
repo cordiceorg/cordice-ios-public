@@ -42,7 +42,7 @@ struct ServerNotifyPage: View {
                 }
                 .disabled(!loaded)
             } footer: {
-                Text("Можно на 15 мин, 1 час, 8 часов, сутки или пока не включишь.")
+                Text("Можно на 15 мин, 1 час, 8 часов, сутки или пока не включите.")
             }
 
             Section("Уведомлять о") {
@@ -112,7 +112,7 @@ struct ServerNotifyPage: View {
 
     private var mutedText: String {
         if mutedUntil <= SrvFormat.nowMs { return "Нет" }
-        if mutedUntil > SrvFormat.nowMs + 365 * 86_400_000 { return "Пока не включишь" }
+        if mutedUntil > SrvFormat.nowMs + 365 * 86_400_000 { return "Пока не включите" }
         return "до \(SrvFormat.dayTime(mutedUntil))"
     }
 

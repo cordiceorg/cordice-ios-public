@@ -41,7 +41,7 @@ extension AuthPage where Bottom == EmptyView {
     }
 }
 
-/// «Твой номер» + the line under it.
+/// «Ваш номер» + the line under it.
 struct AuthHeading: View {
     var title: String
     var subtitle: String?

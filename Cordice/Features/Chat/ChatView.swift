@@ -180,7 +180,7 @@ private struct ChatConvDialogs: ViewModifier {
                 Button("Удалить", role: .destructive) { discard(m) }
                 Button("Отмена", role: .cancel) {}
             } message: { _ in
-                Text(online ? "Сервер не принял сообщение. Попробуй ещё раз." : "Нет соединения. Повтори, когда сеть появится.")
+                Text(online ? "Сервер не принял сообщение. Попробуйте ещё раз." : "Нет соединения. Повторите, когда сеть появится.")
             }
             .confirmationDialog(
                 "Пожаловаться", isPresented: Binding(get: { reportFor != nil }, set: { if !$0 { reportFor = nil } }),
@@ -878,7 +878,7 @@ struct ChatConversationView: View {
         if let typing = app.chats.typingText(for: route.conversationID, isGroup: !isDirect) {
             return (typing, Cd.accentInk)
         }
-        if isSaved { return ("Только ты · все устройства", Cd.inkFaint) }
+        if isSaved { return ("Только вы · все устройства", Cd.inkFaint) }
         if isDirect {
             if isSystem { return ("служебный", Cd.inkFaint) }
             if peer?.isBot == true { return ("бот", Cd.inkFaint) }
@@ -1581,7 +1581,7 @@ struct ChatConversationView: View {
                     Text(route.isChannel ? "Здесь пока тихо" : "Тут пока пусто")
                         .font(.onest(19, .bold, relativeTo: .title3))
                         .foregroundStyle(Cd.ink)
-                    Text(route.isChannel ? "Напиши первым — канал оживёт" : "Поздоровайся — помаши рукой или запиши голосовое")
+                    Text(route.isChannel ? "Напишите первым — канал оживёт" : "Поздоровайтесь — помашите рукой или запишите голосовое")
                         .font(.cdSubhead)
                         .foregroundStyle(Cd.inkFaint)
                         .multilineTextAlignment(.center)

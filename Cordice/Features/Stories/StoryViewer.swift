@@ -508,7 +508,7 @@ private struct StoriesViewersSheet: View {
                     if list == nil && !failed {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     } else if failed {
-                        Text("Не загрузилось. Попробуй ещё раз позже.").font(.cdSubhead).foregroundStyle(Cd.inkFaint)
+                        Text("Не загрузилось. Попробуйте ещё раз позже.").font(.cdSubhead).foregroundStyle(Cd.inkFaint)
                     } else if shown.isEmpty {
                         Text(tab == 0 ? "Пока никто не смотрел" : "Реакций пока нет").font(.cdSubhead).foregroundStyle(Cd.inkFaint)
                     }

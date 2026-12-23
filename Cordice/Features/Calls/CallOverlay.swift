@@ -49,7 +49,7 @@ struct CallOverlay: View {
             Button("Настройки") { CallsAudio.openSettings() }
             Button("Не сейчас", role: .cancel) {}
         } message: {
-            Text("Разреши Cordice камеру в Настройках, чтобы тебя видели в звонке.")
+            Text("Разрешите Cordice камеру в Настройках, чтобы вас видели в звонке.")
         }
         .task {
             // CallKit and the call screens need titles of conversations the call store doesn't hold.
@@ -328,7 +328,7 @@ private struct CallsFullScreen: View {
                             selfOffset.height += v.translation.height
                         }
                 )
-                .accessibilityLabel("Твоя камера")
+                .accessibilityLabel("Ваша камера")
         }
     }
 }
@@ -394,8 +394,8 @@ private struct CallsMicDenied: View {
             Text("Нет доступа к микрофону")
                 .font(.onest(17, .bold, relativeTo: .headline))
                 .foregroundStyle(.white)
-            Text(peerName.map { "\($0.split(separator: " ").first.map(String.init) ?? $0) тебя не слышит. Разреши Cordice микрофон в настройках телефона." }
-                 ?? "Тебя не слышат. Разреши Cordice микрофон в настройках телефона.")
+            Text(peerName.map { "\($0.split(separator: " ").first.map(String.init) ?? $0) вас не слышит. Разрешите Cordice доступ к микрофону в настройках телефона." }
+                 ?? "Вас не слышат. Разрешите Cordice доступ к микрофону в настройках телефона.")
                 .font(.cdSubhead)
                 .foregroundStyle(.white.opacity(0.8))
                 .multilineTextAlignment(.center)

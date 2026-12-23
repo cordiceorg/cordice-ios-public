@@ -88,7 +88,7 @@ struct CreateSheet: View {
             .fullScreenCover(isPresented: $scanning) {
                 // A sign-in code asks to confirm the computer, an invite joins, a profile opens.
                 MeLoginScannerView(
-                    prompt: "Наведи камеру на QR-код",
+                    prompt: "Наведите камеру на QR-код",
                     onLink: { url in
                         app.showCreate = false
                         Task {
@@ -118,7 +118,7 @@ struct CreateSheet: View {
         let text = userMessage(for: error)
         let lower = "\(error)".lowercased()
         if lower.contains("not_found") || lower.contains("notfound") || lower.contains("invalid") {
-            return "Не нашли — проверь написание"
+            return "Не нашли — проверьте написание"
         }
         return text
     }
@@ -203,7 +203,7 @@ struct CreateNewMessageView: View {
                     if searching {
                         ProgressView().frame(maxWidth: .infinity)
                     } else if q.count >= 2 {
-                        Text("Никого не нашли — проверь написание")
+                        Text("Никого не нашли — проверьте написание")
                             .font(.cdSubhead)
                             .foregroundStyle(Cd.inkFaint)
                     }
@@ -211,7 +211,7 @@ struct CreateNewMessageView: View {
             }
             if q.isEmpty && contacts.isEmpty {
                 Section {
-                    Text("Найди человека по @нику или имени")
+                    Text("Найдите человека по @нику или имени")
                         .font(.cdSubhead)
                         .foregroundStyle(Cd.inkFaint)
                 }

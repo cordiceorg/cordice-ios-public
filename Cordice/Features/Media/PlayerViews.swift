@@ -145,7 +145,7 @@ struct PlayerSpeedChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Скорость \(PlayerPrefs.speedText(s))")
-        .accessibilityHint("Нажми — сменить скорость")
+        .accessibilityHint("Нажмите — сменить скорость")
     }
 }
 
@@ -364,7 +364,7 @@ struct MiniRoundOverlay: View {
         .sensoryFeedback(.impact(weight: .light), trigger: p.playing)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Видеосообщение, \(app.users.name(t.authorID))")
-        .accessibilityHint("Нажми — пауза, удерживай — открыть сообщение")
+        .accessibilityHint("Нажмите — пауза, удерживайте — открыть сообщение")
     }
 }
 

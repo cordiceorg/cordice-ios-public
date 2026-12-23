@@ -128,15 +128,15 @@ struct MePrivacyRule: Identifiable, Hashable {
         keyPath: \.lastSeen, exceptions: .lastSeen)
     static let showPhone = MePrivacyRule(
         id: "showPhone", title: "Номер телефона", question: "Кто видит мой номер",
-        footer: "Номер виден в профиле тем, кому ты разрешил.",
+        footer: "Номер виден в профиле тем, кому вы разрешили.",
         keyPath: \.showPhone, exceptions: .showPhone, layer25: true)
     static let findByPhone = MePrivacyRule(
         id: "phone", title: "Номер телефона", question: "Кто найдёт меня по номеру",
-        footer: "По умолчанию — мои контакты. Найти тебя по нику можно всегда.",
+        footer: "По умолчанию — мои контакты. Найти вас по нику можно всегда.",
         keyPath: \.findByPhone)
     static let email = MePrivacyRule(
         id: "email", title: "Почта", question: "Кто найдёт меня по почте",
-        footer: "Сама почта никому не показывается — только помогает найти тебя.",
+        footer: "Сама почта никому не показывается — только помогает найти вас.",
         keyPath: \.findByEmail)
     static let photo = MePrivacyRule(
         id: "photo", title: "Фото профиля", question: "Кто видит моё фото",
@@ -144,7 +144,7 @@ struct MePrivacyRule: Identifiable, Hashable {
         keyPath: \.profilePhoto, exceptions: .profilePhoto, layer25: true)
     static let about = MePrivacyRule(
         id: "about", title: "О себе", question: "Кто видит «О себе»",
-        footer: "Остальные не увидят этот текст в твоём профиле.",
+        footer: "Остальные не увидят этот текст в вашем профиле.",
         keyPath: \.about, exceptions: .about, layer25: true)
     static let birthday = MePrivacyRule(
         id: "birthday", title: "День рождения", question: "Кто видит мой день рождения",
@@ -152,23 +152,23 @@ struct MePrivacyRule: Identifiable, Hashable {
         keyPath: \.birthday, exceptions: .birthday, layer25: true)
     static let forwards = MePrivacyRule(
         id: "forwards", title: "Пересылка сообщений", question: "Чья пересылка ведёт ко мне",
-        footer: "Когда остальные пересылают твои сообщения, там будет только имя — без ссылки на профиль.",
+        footer: "Когда остальные пересылают ваши сообщения, там будет только имя — без ссылки на профиль.",
         keyPath: \.forwards, exceptions: .forwards, layer25: true)
     static let calls = MePrivacyRule(
         id: "calls", title: "Звонки", question: "Кто может мне звонить",
-        footer: "Остальные не смогут тебе позвонить.",
+        footer: "Остальные не смогут вам позвонить.",
         keyPath: \.calls, exceptions: .calls)
     static let voice = MePrivacyRule(
         id: "voice", title: "Голосовые и кружки", question: "Кто может присылать голосовые и кружки",
-        footer: "Остальные смогут писать тебе только текстом.",
+        footer: "Остальные смогут писать вам только текстом.",
         keyPath: \.voiceMessages, exceptions: .voiceMessages, layer25: true)
     static let messages = MePrivacyRule(
         id: "messages", title: "Сообщения", question: "Кто может написать мне первым",
-        footer: "Остальные не смогут начать с тобой личный чат. В группах и на серверах писать можно, как обычно.",
+        footer: "Остальные не смогут начать с вами личный чат. В группах и на серверах писать можно, как обычно.",
         keyPath: \.messages, exceptions: .messages, audiences: [.everyone, .contacts], layer25: true)
     static let groups = MePrivacyRule(
         id: "groups", title: "Группы и серверы", question: "Кто может добавлять меня в группы",
-        footer: "Остальные не смогут добавить тебя сами.",
+        footer: "Остальные не смогут добавить вас сами.",
         keyPath: \.groups, exceptions: .groups)
 }
 
@@ -294,7 +294,7 @@ struct MePrivacyPage: View {
                 } header: {
                     Text("Удалить аккаунт сам")
                 } footer: {
-                    Text("Если ты долго не заходишь, аккаунт удалится вместе с сообщениями и контактами.")
+                    Text("Если вы долго не заходите, аккаунт удалится вместе с сообщениями и контактами.")
                 }
                 .meRow()
             }
@@ -410,7 +410,7 @@ struct MePrivacyRulePage: View {
                         ))
                         .tint(Cd.accent)
                     } footer: {
-                        Text("Если выключить, собеседники не увидят, что ты прочитал, — и ты не увидишь их отметки.")
+                        Text("Если выключить, собеседники не увидят, что вы прочитали, — и вы не увидите их отметки.")
                     }
                     .meRow()
                 }
@@ -583,7 +583,7 @@ struct MeFriendRequestsPage: View {
                 } header: {
                     Text("Кто может прислать заявку")
                 } footer: {
-                    Text("Остальные не смогут прислать тебе заявку.")
+                    Text("Остальные не смогут прислать вам заявку.")
                 }
                 .meRow()
             }
@@ -617,7 +617,7 @@ struct MeAccountTtlPage: View {
             } header: {
                 Text("Удалить аккаунт, если меня нет")
             } footer: {
-                Text("За неделю до этого придёт предупреждение на почту и в чат «Cordice». Потом удаление запланируется на 14 дней — войдёшь, и оно отменится.")
+                Text("За неделю до этого придёт предупреждение на почту и в чат «Cordice». Потом удаление запланируется на 14 дней — войдёте, и оно отменится.")
             }
             .meRow()
         }

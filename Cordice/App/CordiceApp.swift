@@ -195,7 +195,7 @@ struct RootView: View {
                 .presentationDetents([.medium])
         }
         .alert(
-            "Новый вход — это ты?",
+            "Новый вход — это вы?",
             isPresented: Binding(get: { app.newSession != nil }, set: { if !$0 { app.newSession = nil } }),
             presenting: app.newSession
         ) { session in
@@ -218,7 +218,7 @@ struct RootView: View {
         } message: { session in
             let place = [session.deviceName, session.hasCity ? session.city : nil, session.hasIp ? session.ip : nil]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-            Text((place.isEmpty ? "Новое устройство" : place) + ". Если не ты — заверши сеанс.")
+            Text((place.isEmpty ? "Новое устройство" : place) + ". Если не вы — завершите сеанс.")
         }
         // A bot's Mini App, the first time: someone else's app — or, for an official bot, a partner
         // service (like Wallet in Telegram), with links to its own terms and privacy policy.
@@ -267,10 +267,10 @@ struct RootView: View {
         } message: { ask in
             Text(ask.hidden
                 ? "Пространства 18+ в приложении для iOS скрыты. Включить их можно в веб-версии или на компьютере: «Настройки → Приватность → Контент 18+»."
-                : "Владелец отметил это пространство как «18+»: мат, алкоголь, шокирующие темы. Порнография запрещена и здесь. Чтобы войти, подтверди возраст датой рождения — она сохранится в профиле.")
+                : "Владелец отметил это пространство как «18+»: мат, алкоголь, шокирующие темы. Порнография запрещена и здесь. Чтобы войти, подтвердите возраст датой рождения — она сохранится в профиле.")
         }
         .sheet(isPresented: $adultSheet) {
-            MeAdultBirthdaySheet { _ in app.notice = "Готово — открой ещё раз" }
+            MeAdultBirthdaySheet { _ in app.notice = "Готово — откройте ещё раз" }
                 .environment(app)
         }
         // An invite link (opened, scanned or typed): which server, how many people — then «Вступить».

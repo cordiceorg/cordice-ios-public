@@ -70,7 +70,7 @@ enum MiniAppNoticeText {
         let official = profile?.official == true
         var s = official
             ? "«\(r.title)» работает отдельно от Cordice, по своим условиям. Открывая его, вы передаёте ему имя, @username и id"
-            : "Оно получит твоё имя, @username и id"
+            : "Оно получит ваше имя, @username и id"
         s += r.source == .attachMenu ? ", а в личном чате — имя и id собеседника." : "."
         s += " Номер телефона и почту — не получит."
         if !official { s += " Cordice не проверяет сторонние приложения." }
@@ -212,7 +212,7 @@ struct BotIntroView: View {
             }
             emojiText(app.botName(botID), font: .onest(19, .bold, relativeTo: .title3), size: 19)
                 .foregroundStyle(Cd.ink)
-            Text(info?.description.isEmpty == false ? info!.description : "Нажми «Начать», чтобы бот ответил.")
+            Text(info?.description.isEmpty == false ? info!.description : "Нажмите «Начать», чтобы бот ответил.")
                 .font(.cdSubhead)
                 .foregroundStyle(Cd.inkMuted)
                 .multilineTextAlignment(.center)

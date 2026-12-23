@@ -138,12 +138,12 @@ targets:
           - Onest-Bold.ttf
         NSMicrophoneUsageDescription: Cordice нужен микрофон для звонков, голосовых и видеосообщений.
         NSCameraUsageDescription: Cordice нужна камера для видеозвонков, кружков, фото и сканирования QR-кодов.
-        NSPhotoLibraryUsageDescription: Cordice нужен доступ к фото, чтобы ты мог отправить их в чат.
-        NSPhotoLibraryAddUsageDescription: Cordice сохранит фото и видео из чатов в твою медиатеку.
+        NSPhotoLibraryUsageDescription: Cordice нужен доступ к фото, чтобы вы могли отправить их в чат.
+        NSPhotoLibraryAddUsageDescription: Cordice сохранит фото и видео из чатов в вашу медиатеку.
         # The attach sheet's grid follows the library itself: no system prompt on every launch with limited access.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
-        NSLocationWhenInUseUsageDescription: Cordice покажет тебя на карте, чтобы ты мог отправить в чат своё местоположение или точку рядом. Геопозиция уходит только в тот чат, куда ты её отправишь.
-        NSFaceIDUsageDescription: Cordice открывается по Face ID, если ты включил код-пароль.
+        NSLocationWhenInUseUsageDescription: Cordice покажет вас на карте, чтобы вы могли отправить в чат своё местоположение или точку рядом. Геопозиция уходит только в тот чат, куда вы её отправите.
+        NSFaceIDUsageDescription: Cordice открывается по Face ID, если вы включили код-пароль.
         NSContactsUsageDescription: Cordice найдёт друзей из адресной книги. Отправляются только хэши номеров и почты, сами контакты не отправляются.
         CFBundleURLTypes:
           - CFBundleURLName: org.cordice.app
@@ -154,7 +154,7 @@ targets:
         # Development servers on the local network (ws://<IP>:8080/rpc).
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: Нужно для подключения к серверу Cordice в твоей локальной сети.
+        NSLocalNetworkUsageDescription: Нужно для подключения к серверу Cordice в вашей локальной сети.
         # Communication notifications (the sender's photo and name on a message push): the extension
         # donates an incoming INSendMessageIntent, see NotificationService.swift.
         NSUserActivityTypes:

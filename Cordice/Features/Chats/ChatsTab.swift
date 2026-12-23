@@ -501,7 +501,7 @@ struct ChatsTab: View {
     private func previewLines(_ chat: ChatSummary) -> [String] {
         guard let message = chat.lastMessage else { return [] }
         let mine = message.authorID != nil && message.authorID == app.connection.myUserID
-        let who = mine ? "Ты" : (Self.isDirect(chat) || message.isService ? nil : app.users.name(message.authorID))
+        let who = mine ? "Вы" : (Self.isDirect(chat) || message.isService ? nil : app.users.name(message.authorID))
         let text = message.preview
         return [who.map { "\($0): \(text)" } ?? text]
     }
@@ -612,14 +612,14 @@ private struct ChatsWelcome: View {
                 .font(.onest(24, .bold, relativeTo: .title))
                 .foregroundStyle(Cd.ink)
                 .padding(.top, 8)
-            Text("Тут пока пусто — давай это исправим")
+            Text("Тут пока пусто — давайте это исправим")
                 .font(.cdSubhead)
                 .foregroundStyle(Cd.inkMuted)
                 .multilineTextAlignment(.center)
                 .padding(.top, 4)
                 .padding(.bottom, 16)
             VStack(spacing: 0) {
-                row("bubble.left.fill", tile: Cd.accent, title: "Написать другу", sub: "Найди по @нику или имени")
+                row("bubble.left.fill", tile: Cd.accent, title: "Написать другу", sub: "Найдите по @нику или имени")
                 Rectangle().fill(Cd.line).frame(height: 1).padding(.leading, 58)
                 row("plus", tile: Cd.success, title: "Создать группу или сервер", sub: "Для друзей, семьи или сообщества")
             }

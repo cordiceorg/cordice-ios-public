@@ -145,7 +145,7 @@ struct MeStickersPage: View {
             Text(title)
         } footer: {
             if !sets.isEmpty {
-                Text("Смахни влево, чтобы убрать набор; «Изменить» — чтобы поменять порядок.")
+                Text("Смахните влево, чтобы убрать набор; «Изменить» — чтобы поменять порядок.")
             }
         }
         .meRow()
@@ -389,7 +389,7 @@ private struct MeStickerCreateSheet: View {
             do {
                 _ = try await app.connection.client.createStickerSet(shortName: name, title: t, emoji: kind)
                 await app.stickers.reload()
-                app.showToast("Набор создан — добавь картинки")
+                app.showToast("Набор создан — добавьте картинки")
                 dismiss()
             } catch {
                 self.error = userMessage(for: error)
@@ -423,7 +423,7 @@ struct MeStickerSetEditor: View {
                 Section {
                     let side: CGFloat = set.isEmoji ? 40 : 70
                     if set.stickers.isEmpty {
-                        Text("Пока пусто — добавь первую картинку")
+                        Text("Пока пусто — добавьте первую картинку")
                             .foregroundStyle(Cd.inkFaint)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: side + 8), spacing: 8)], spacing: 8) {
@@ -459,7 +459,7 @@ struct MeStickerSetEditor: View {
                 } header: {
                     Text(set.countText)
                 } footer: {
-                    Text("Картинка уменьшится до 512 px и сохранится в PNG (до 512 КБ); GIF — до 1 МБ. Удерживай картинку, чтобы удалить её или сделать обложкой.")
+                    Text("Картинка уменьшится до 512 px и сохранится в PNG (до 512 КБ); GIF — до 1 МБ. Удерживайте картинку, чтобы удалить её или сделать обложкой.")
                 }
                 .meRow()
 

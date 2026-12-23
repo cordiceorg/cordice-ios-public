@@ -49,7 +49,7 @@ enum DemoMode {
             switch defaults.string(forKey: "demoOverlay") {
             case "create": app.showCreate = true
             case "storyComposer": app.showStoryComposer = true
-            case "notice": app.notice = "Сеанс завершён — войди снова"
+            case "notice": app.notice = "Сеанс завершён — войдите снова"
             case "toast": app.toast = AppModel.Toast(text: "Ссылка скопирована")
             case "newSession":
                 var s = Cordice_V1_UpdateNewSession()

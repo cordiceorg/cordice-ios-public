@@ -106,7 +106,7 @@ extension RestClient {
             if let message = (json["error"] as? [String: Any])?["message"] as? String, !message.isEmpty {
                 throw UploadError.server(message)
             }
-            throw UploadError.server(code == 429 ? "Слишком много сообщений — попробуй позже" : "Не получилось отправить (\(code))")
+            throw UploadError.server(code == 429 ? "Слишком много сообщений — попробуйте позже" : "Не получилось отправить (\(code))")
         }
         return json
     }

@@ -107,7 +107,7 @@ struct ServerInvitesView: View {
                     row(inv)
                         .contextMenu {
                             if let url = URL(string: SrvFormat.link(inv)) {
-                                ShareLink(item: url, message: Text("Заходи на «\(name)» в Cordice")) {
+                                ShareLink(item: url, message: Text("Заходите на «\(name)» в Cordice")) {
                                     Label("Поделиться", systemImage: "square.and.arrow.up")
                                 }
                             }
@@ -142,7 +142,7 @@ struct ServerInvitesView: View {
             if invites == nil {
                 ProgressView()
             } else if invites?.isEmpty == true {
-                EmptyStateView(mascot: "point", title: "Ссылок нет", message: "Создай приглашение — его можно отправить куда угодно")
+                EmptyStateView(mascot: "point", title: "Ссылок нет", message: "Создайте приглашение — его можно отправить куда угодно")
             }
         }
         .navigationTitle("Приглашения")
@@ -172,7 +172,7 @@ struct ServerInvitesView: View {
 
     private func row(_ inv: Cordice_V1_Invite) -> some View {
         let who: String? = !inv.hasInviterID ? nil
-            : (inv.inviterID == app.connection.myUserID ? "Ты" : app.users.user(inv.inviterID)?.name.components(separatedBy: " ").first)
+            : (inv.inviterID == app.connection.myUserID ? "Вы" : app.users.user(inv.inviterID)?.name.components(separatedBy: " ").first)
         let channel = channelName(inv)
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -262,7 +262,7 @@ struct NewServerInviteSheet: View {
                     }
                     Section {
                         if let url = URL(string: SrvFormat.link(created)) {
-                            ShareLink(item: url, message: Text("Заходи на «\(app.servers.server(serverID)?.name ?? "")» в Cordice")) {
+                            ShareLink(item: url, message: Text("Заходите на «\(app.servers.server(serverID)?.name ?? "")» в Cordice")) {
                                 Label("Поделиться", systemImage: "square.and.arrow.up")
                             }
                         }

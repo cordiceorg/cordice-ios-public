@@ -28,7 +28,7 @@ struct ServerSettingsView: View {
                     Avatar(initials: server.initials, tone: server.tone, size: 56, square: true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(server.name).font(.cdTitle3).foregroundStyle(Cd.ink)
-                        Text(owner ? "Ты создатель" : SrvFormat.members(server.memberCount))
+                        Text(owner ? "Вы создатель" : SrvFormat.members(server.memberCount))
                             .font(.cdSubhead)
                             .foregroundStyle(Cd.inkFaint)
                     }
@@ -368,7 +368,7 @@ struct ServerTransferView: View {
                     .buttonStyle(.plain)
                 }
             } footer: {
-                Text("Новый создатель получит все права. Ты останешься на сервере участником.")
+                Text("Новый создатель получит все права. Вы останетесь на сервере участником.")
             }
         }
         .overlay {
@@ -443,7 +443,7 @@ struct ServerDeleteView: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
-            Section("Введи название сервера") {
+            Section("Введите название сервера") {
                 TextField(name, text: $typed)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

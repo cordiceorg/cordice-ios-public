@@ -174,7 +174,7 @@ struct ServerInviteSheet: View {
                         }
                         .buttonStyle(.glass)
                         if let url = URL(string: link) {
-                            ShareLink(item: url, message: Text("Заходи на «\(serverName)» в Cordice")) {
+                            ShareLink(item: url, message: Text("Заходите на «\(serverName)» в Cordice")) {
                                 Label("Поделиться", systemImage: "square.and.arrow.up")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }

@@ -23,8 +23,8 @@ struct AuthTwoFactorView: View {
                 .padding(.top, 16)
                 .accessibilityAddTraits(.isHeader)
             Text(backup
-                 ? "Введи один из резервных кодов — каждый работает один раз."
-                 : "Ты включил дополнительную защиту. Введи 6 цифр из приложения-аутентификатора.")
+                 ? "Введите один из резервных кодов — каждый работает один раз."
+                 : "Вы включили дополнительную защиту. Введите 6 цифр из приложения-аутентификатора.")
                 .font(.onest(14.5, relativeTo: .callout))
                 .foregroundStyle(Cd.inkMuted)
                 .multilineTextAlignment(.center)

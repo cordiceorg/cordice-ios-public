@@ -246,9 +246,9 @@ private struct ChatAutoDeleteSheet: View {
                 .sensoryFeedback(.selection, trigger: pick)
             }
             ConsequenceTerms(items: [
-                .init(icon: "users", text: "Сообщения исчезают у всех участников чата, не только у тебя"),
+                .init(icon: "users", text: "Сообщения исчезают у всех участников чата, не только у вас"),
                 .init(icon: "clock", text: "Касается и уже отправленных: всё, что старше срока, исчезнет почти сразу после включения"),
-                .init(icon: "arrow-u-up-left", text: "Исчезнувшие сообщения не вернуть — сохрани важное заранее"),
+                .init(icon: "arrow-u-up-left", text: "Исчезнувшие сообщения не вернуть — сохраните важное заранее"),
             ])
         }
         .onAppear { pick = ttl }
@@ -364,7 +364,7 @@ private struct ChatNoForwardsSheet: View {
                 .init(icon: "copy", text: "Нельзя скопировать текст сообщений"),
                 .init(icon: "download-simple", text: "Нельзя сохранить фото, видео и файлы из чата"),
                 .init(icon: "users", text: canChange
-                    ? "Действует для всех в чате, включая тебя; снять запрет можно в любой момент"
+                    ? "Действует для всех в чате, включая вас; снять запрет можно в любой момент"
                     : "Действует для всех в чате; изменить могут только администраторы"),
             ])
         }
@@ -403,7 +403,7 @@ struct BlockUserSheet: View {
             onPrimary: onBlock
         ) {
             ConsequenceTerms(items: [
-                .init(icon: "prohibit", text: "\(name) не сможет писать и звонить тебе"),
+                .init(icon: "prohibit", text: "\(name) не сможет писать и звонить вам"),
                 .init(icon: "eye-slash", text: "Его сообщения на общих серверах и заявки в друзья скроются"),
                 .init(icon: "bell-slash", text: "\(name) не узнает о блокировке"),
                 .init(icon: "arrow-u-up-left", text: "Разблокировать можно в любой момент — в профиле или в чате"),

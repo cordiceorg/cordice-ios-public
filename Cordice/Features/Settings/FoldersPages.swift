@@ -20,7 +20,7 @@ struct MeFoldersPage: View {
                         .foregroundStyle(Cd.accentInk)
                         .frame(width: 64, height: 64)
                         .background(Cd.accentSoft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    Text("Разложи чаты по папкам — они появятся над списком чатов на всех твоих устройствах.")
+                    Text("Разложите чаты по папкам — они появятся над списком чатов на всех ваших устройствах.")
                         .font(.cdSubhead)
                         .foregroundStyle(Cd.inkMuted)
                         .multilineTextAlignment(.center)
@@ -63,7 +63,7 @@ struct MeFoldersPage: View {
                 if folders.count >= FoldersStore.maxFolders {
                     Text("Папок может быть не больше \(FoldersStore.maxFolders).")
                 } else if folders.count > 1 {
-                    Text("«Изменить» вверху — чтобы поменять порядок. Смахни влево, чтобы удалить.")
+                    Text("«Изменить» вверху — чтобы поменять порядок. Смахните влево, чтобы удалить.")
                 }
             }
             .meRow()

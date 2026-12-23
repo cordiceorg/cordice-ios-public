@@ -147,7 +147,7 @@ private struct NewGroupDetailsView: View {
                     do {
                         try await GroupPhoto.upload(jpeg, conversationID: conv.id, client: client)
                     } catch {
-                        app.showToast("Фото не загрузилось — поставь его в «Изменить»", error: true)
+                        app.showToast("Фото не загрузилось — поставьте его в «Изменить»", error: true)
                     }
                 }
                 await app.chats.reload()
