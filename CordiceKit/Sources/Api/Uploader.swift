@@ -249,7 +249,16 @@ public enum UploadError: LocalizedError {
         switch self {
         case .badURL: return "Сервер вернул неверную ссылку для загрузки"
         case .part(let i, let code): return "Часть \(i) не загрузилась (\(code))"
-        case .http(let code): return "Фото не загрузилось (\(code))"
+        case .http(let code):
+            switch code {
+            case 0: return "Нет связи с сервером. Попробуйте ещё раз"
+            case 401: return "Сеанс устарел. Попробуйте ещё раз"
+            case 413: return "Файл слишком большой"
+            case 415: return "Такой формат не подходит"
+            case 429: return "Слишком часто. Попробуйте чуть позже"
+            case 500...: return "Сервер не смог сохранить файл (\(code)). Попробуйте позже"
+            default: return "Не загрузилось (\(code))"
+            }
         case .server(let message): return message
         }
     }
@@ -391,9 +400,9 @@ public struct RestClient: Sendable {
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let type { request.setValue(type, forHTTPHeaderField: "Content-Type") }
-        let (_, response) = try await session.upload(for: request, from: body ?? Data())
+        let (answer, response) = try await session.upload(for: request, from: body ?? Data())
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(code) else { throw UploadError.http(code) }
+        guard (200..<300).contains(code) else { throw Self.error(answer, code) }
     }
 }
 

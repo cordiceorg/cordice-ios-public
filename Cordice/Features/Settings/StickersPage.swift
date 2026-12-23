@@ -561,7 +561,7 @@ struct MeStickerSetEditor: View {
         let client = app.connection.client
         Task {
             do {
-                guard let token = await client.credentials?.accessToken else { throw URLError(.userAuthenticationRequired) }
+                let token = try await client.freshAccessToken()
                 try await RestClient(rpcURL: client.url).addSticker(
                     setID: setID, emoji: emoji, data: upload.data, contentType: upload.contentType,
                     width: upload.width, height: upload.height, accessToken: token

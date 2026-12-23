@@ -835,7 +835,7 @@ private struct ChatGifsTab: View {
         }
         let client = app.connection.client
         do {
-            guard let token = await client.credentials?.accessToken else { throw URLError(.userAuthenticationRequired) }
+            let token = try await client.freshAccessToken()
             let gif = try await RestClient(rpcURL: client.url).uploadGif(
                 data: prepared.data, contentType: prepared.contentType,
                 width: prepared.width, height: prepared.height, accessToken: token

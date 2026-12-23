@@ -145,8 +145,11 @@ struct ProblemReportView: View {
         error = nil
         defer { sending = false }
         let client = app.connection.client
-        guard let token = await client.credentials?.accessToken else {
-            error = "Войдите в аккаунт, чтобы отправить сообщение"
+        let token: String
+        do {
+            token = try await client.freshAccessToken()
+        } catch {
+            self.error = "Войдите в аккаунт, чтобы отправить сообщение"
             return
         }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)

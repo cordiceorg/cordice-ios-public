@@ -9,14 +9,14 @@ enum MePasskeys {
     @MainActor
     static func list(_ app: AppModel) async throws -> [PasskeyInfo] {
         let client = app.connection.client
-        guard let token = await client.credentials?.accessToken else { throw UploadError.server("Нужно войти") }
+        let token = try await client.freshAccessToken()
         return try await RestClient(rpcURL: client.url).passkeys(accessToken: token)
     }
 
     @MainActor
     static func delete(_ id: String, _ app: AppModel) async throws {
         let client = app.connection.client
-        guard let token = await client.credentials?.accessToken else { throw UploadError.server("Нужно войти") }
+        let token = try await client.freshAccessToken()
         try await RestClient(rpcURL: client.url).deletePasskey(id: id, accessToken: token)
     }
 
