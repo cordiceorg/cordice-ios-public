@@ -51,6 +51,8 @@ public actor RpcClient {
     private var trackers: [PtsScope: PtsTracker<TrackedUpdate>] = [:]
     /// When this client got its access token (nil: loaded from the keychain, age unknown).
     private var tokenIssuedAt: Date?
+    /// When the server says it stops working (`access_expires_at_ms`), if it said.
+    private var tokenExpiresAt: Date?
     /// One `auth.refresh` at a time: two at once would race over the refresh token.
     private var refreshTask: Task<Void, Error>?
     private var syncing: Set<PtsScope> = []
@@ -319,6 +321,7 @@ public actor RpcClient {
         let switchedUser = credentials?.userID != s.user.id
         credentials = Credentials(accessToken: s.accessToken, refreshToken: refresh, userID: s.user.id)
         tokenIssuedAt = Date()
+        tokenExpiresAt = s.accessExpiresAtMs > 0 ? Date(timeIntervalSince1970: TimeInterval(s.accessExpiresAtMs) / 1000) : nil
         if switchedUser { resetTrackers() }
         sink.yield(.credentials(credentials))
         if s.hasFutureAuthToken { sink.yield(.futureAuthToken(s.futureAuthToken)) }
@@ -361,15 +364,35 @@ public actor RpcClient {
         }
     }
 
-    /// An access token for REST calls (photos, stickers, passkeys). It lives an hour on the server, and
-    /// the socket keeps working long after: a token of unknown age or older than 45 min is refreshed first.
+    /// An access token for REST calls (photos, stickers, passkeys). The socket keeps working long after
+    /// the token's term (an hour on the server), so it is refreshed first when it ends within 5 minutes by
+    /// the server's `access_expires_at_ms`; without that, when older than 45 minutes or of unknown age.
     public func freshAccessToken() async throws -> String {
-        let stale = tokenIssuedAt.map { Date().timeIntervalSince($0) > 45 * 60 } ?? true
-        if stale { try await refreshSession() }
+        if tokenIsStale(now: Date()) { try await refreshSession() }
         guard let token = credentials?.accessToken, !token.isEmpty else {
             throw RpcError.client(RpcMethod.refresh.rawValue, "AUTH_REQUIRED", "Войдите в аккаунт ещё раз")
         }
         return token
+    }
+
+    func tokenIsStale(now: Date) -> Bool {
+        if let end = tokenExpiresAt { return now > end.addingTimeInterval(-5 * 60) }
+        if let start = tokenIssuedAt { return now.timeIntervalSince(start) > 45 * 60 }
+        return true
+    }
+
+    /// A REST call with a fresh token. On 401 (the phone slept, the server cut the term) the token is
+    /// refreshed once and the call repeated; a second 401 is final. Calls rejected together share one refresh.
+    public func withAccessToken<T>(_ call: @Sendable (String) async throws -> T) async throws -> T {
+        let token = try await freshAccessToken()
+        do {
+            return try await call(token)
+        } catch UploadError.http(401) {
+            // Someone else may have refreshed while this call was on the way: then just use the new token.
+            if credentials?.accessToken == token { try await refreshSession() }
+            guard let next = credentials?.accessToken, !next.isEmpty, next != token else { throw UploadError.http(401) }
+            return try await call(next)
+        }
     }
 
     private func refreshSession() async throws {

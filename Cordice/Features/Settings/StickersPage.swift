@@ -561,11 +561,13 @@ struct MeStickerSetEditor: View {
         let client = app.connection.client
         Task {
             do {
-                let token = try await client.freshAccessToken()
-                try await RestClient(rpcURL: client.url).addSticker(
-                    setID: setID, emoji: emoji, data: upload.data, contentType: upload.contentType,
-                    width: upload.width, height: upload.height, accessToken: token
-                )
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken {
+                    try await rest.addSticker(
+                        setID: setID, emoji: emoji, data: upload.data, contentType: upload.contentType,
+                        width: upload.width, height: upload.height, accessToken: $0
+                    )
+                }
                 apply(try await client.stickerSet(id: setID))
                 app.showToast("Картинка добавлена")
             } catch {

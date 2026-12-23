@@ -312,6 +312,7 @@ public struct RestClient: Sendable {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
         guard (200..<300).contains(code) else {
+            if code == 401 { throw UploadError.http(401) }
             if let message = (json?["error"] as? [String: Any])?["message"] as? String, !message.isEmpty {
                 throw UploadError.server(message)
             }
@@ -341,6 +342,7 @@ public struct RestClient: Sendable {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
         guard (200..<300).contains(code) else {
+            if code == 401 { throw UploadError.http(401) }
             if let message = (json?["error"] as? [String: Any])?["message"] as? String, !message.isEmpty {
                 throw UploadError.server(message)
             }
@@ -387,7 +389,9 @@ public struct RestClient: Sendable {
     }
 
     /// `{"error":{"message"}}` from the server, else the status.
-    private static func error(_ body: Data, _ code: Int) -> UploadError {
+    static func error(_ body: Data, _ code: Int) -> UploadError {
+        // 401 stays a code whatever the body says: `RpcClient.withAccessToken` refreshes and repeats on it.
+        if code == 401 { return .http(401) }
         let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         if let message = (json?["error"] as? [String: Any])?["message"] as? String, !message.isEmpty {
             return .server(message)

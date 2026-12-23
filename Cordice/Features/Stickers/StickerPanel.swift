@@ -835,11 +835,13 @@ private struct ChatGifsTab: View {
         }
         let client = app.connection.client
         do {
-            let token = try await client.freshAccessToken()
-            let gif = try await RestClient(rpcURL: client.url).uploadGif(
-                data: prepared.data, contentType: prepared.contentType,
-                width: prepared.width, height: prepared.height, accessToken: token
-            )
+            let rest = RestClient(rpcURL: client.url)
+            let gif = try await client.withAccessToken {
+                try await rest.uploadGif(
+                    data: prepared.data, contentType: prepared.contentType,
+                    width: prepared.width, height: prepared.height, accessToken: $0
+                )
+            }
             app.stickers.addSaved(gif)
             app.showToast("GIF добавлен в «Мои GIF»")
         } catch {

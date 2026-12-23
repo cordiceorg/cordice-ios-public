@@ -457,8 +457,8 @@ struct MeEditProfilePage: View {
                 guard let raw = try await item.loadTransferable(type: Data.self) else { throw MePhotoError.notImage }
                 let squashed = await Task.detached(priority: .userInitiated) { MeImageSquash.jpeg(from: raw, cover: cover) }.value
                 guard let jpeg = squashed else { throw MePhotoError.notImage }
-                let token = try await client.freshAccessToken()
-                try await RestClient(rpcURL: client.url).putPicture(cover: cover, data: jpeg, contentType: "image/jpeg", accessToken: token)
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken { try await rest.putPicture(cover: cover, data: jpeg, contentType: "image/jpeg", accessToken: $0) }
                 let me = try await client.getMe()
                 app.setMe(me.user)
                 app.showToast(cover ? "Обложка обновлена" : "Фото обновлено")
@@ -477,8 +477,8 @@ struct MeEditProfilePage: View {
         let client = app.connection.client
         Task {
             do {
-                let token = try await client.freshAccessToken()
-                try await RestClient(rpcURL: client.url).clearPicture(cover: cover, accessToken: token)
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken { try await rest.clearPicture(cover: cover, accessToken: $0) }
                 let me = try await client.getMe()
                 app.setMe(me.user)
             } catch {
@@ -765,8 +765,8 @@ struct MeEmojiAvatarPage: View {
         Task {
             do {
                 guard let jpeg else { throw MeEmojiAvatarError.noEmoji }
-                let token = try await client.freshAccessToken()
-                try await RestClient(rpcURL: client.url).putPicture(cover: false, data: jpeg, contentType: "image/jpeg", accessToken: token)
+                let rest = RestClient(rpcURL: client.url)
+                try await client.withAccessToken { try await rest.putPicture(cover: false, data: jpeg, contentType: "image/jpeg", accessToken: $0) }
                 let me = try await client.getMe()
                 app.setMe(me.user)
                 app.showToast("Фото обновлено")

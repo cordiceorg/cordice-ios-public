@@ -163,8 +163,8 @@ enum GroupPhoto {
     }
 
     static func upload(_ jpeg: Data, conversationID: Int64, client: RpcClient) async throws {
-        let token = try await client.freshAccessToken()
-        try await RestClient(rpcURL: client.url).putGroupPhoto(conversationID: conversationID, jpeg: jpeg, accessToken: token)
+        let rest = RestClient(rpcURL: client.url)
+        try await client.withAccessToken { try await rest.putGroupPhoto(conversationID: conversationID, jpeg: jpeg, accessToken: $0) }
     }
 }
 
