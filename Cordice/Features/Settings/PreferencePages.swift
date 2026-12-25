@@ -567,10 +567,6 @@ struct MeAboutPage: View {
                     Text("Правовая информация")
                         .foregroundStyle(Cd.ink)
                 }
-            } footer: {
-                Text("Сделано в Ташкенте · Vincendo")
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 12)
             }
             .meRow()
         }
