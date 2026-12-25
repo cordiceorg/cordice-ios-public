@@ -18,12 +18,19 @@ workflows:
           set -euo pipefail
           PROTOC=29.3
           XCODEGEN=2.49.1
+          # Pinned: a file that is not exactly this one is never unpacked or run.
+          PROTOC_SHA256=57e0423af36b491ba4d043c4a5b5346ce73464c397911b9ecb7ddf9b573896da
+          XCODEGEN_SHA256=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
           bin="$HOME/cordice-bin"
           mkdir -p "$bin"
-          curl -fsSL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC/protoc-$PROTOC-osx-universal_binary.zip"
+          fetch() { # url, file, sha256
+            curl -fsSL --retry 3 -o "$2" "$1"
+            echo "$3  $2" | shasum -a 256 -c -
+          }
+          fetch "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC/protoc-$PROTOC-osx-universal_binary.zip" /tmp/protoc.zip "$PROTOC_SHA256"
           unzip -q -o /tmp/protoc.zip -d "$HOME/protoc"
           ln -sf "$HOME/protoc/bin/protoc" "$bin/protoc"
-          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          fetch "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip" /tmp/xcodegen.zip "$XCODEGEN_SHA256"
           unzip -q -o /tmp/xcodegen.zip -d "$HOME"
           ln -sf "$HOME/xcodegen/bin/xcodegen" "$bin/xcodegen"
           echo "PATH=$bin:$PATH" >> "$CM_ENV"
