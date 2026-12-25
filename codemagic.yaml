@@ -1,0 +1,64 @@
+# Codemagic (a personal account, the free Mac mini M2): the same check as .github/workflows/ios.yml — the protobuf
+# sources and the Xcode project generated, the CordiceKit unit tests run on an iPhone simulator, nothing signed.
+# Started by hand only (no `triggering`): the free plan has 250 minutes a month. No secrets are used or needed.
+workflows:
+  ios-tests:
+    name: iOS — unit tests on a simulator
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: 26.6
+    cache:
+      cache_paths:
+        # protoc-gen-swift built from source (scripts/gen-proto.sh) and the downloaded E2EE core.
+        - $CM_BUILD_DIR/.tools
+    scripts:
+      - name: Tools (protoc, XcodeGen)
+        script: |
+          set -euo pipefail
+          PROTOC=29.3
+          XCODEGEN=2.49.1
+          bin="$HOME/cordice-bin"
+          mkdir -p "$bin"
+          curl -fsSL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC/protoc-$PROTOC-osx-universal_binary.zip"
+          unzip -q -o /tmp/protoc.zip -d "$HOME/protoc"
+          ln -sf "$HOME/protoc/bin/protoc" "$bin/protoc"
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          unzip -q -o /tmp/xcodegen.zip -d "$HOME"
+          ln -sf "$HOME/xcodegen/bin/xcodegen" "$bin/xcodegen"
+          echo "PATH=$bin:$PATH" >> "$CM_ENV"
+          xcodebuild -version
+      - name: E2EE core (only where E2EE_CORE is pinned)
+        script: |
+          set -euo pipefail
+          if [ -f E2EE_CORE ]; then bash scripts/fetch-e2ee-core.sh; else echo "no E2EE_CORE in this branch"; fi
+      - name: Generate protobuf sources and the Xcode project
+        script: |
+          set -euo pipefail
+          bash scripts/gen-proto.sh
+          xcodegen generate
+      - name: Resolve packages
+        script: xcodebuild -resolvePackageDependencies -project Cordice.xcodeproj -scheme Cordice
+      - name: Unit tests (CordiceKit)
+        script: |
+          set -o pipefail
+          udid="$(xcrun simctl list devices available -j \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,v in sorted(d.items(), reverse=True) if "iOS" in r for x in v if x["name"].startswith("iPhone")))')"
+          echo "Simulator: $udid"
+          mkdir -p build
+          xcodebuild test \
+            -project Cordice.xcodeproj \
+            -scheme Cordice \
+            -destination "id=$udid" \
+            -configuration Debug \
+            -resultBundlePath build/tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            | tee build/test.log | grep -E "error:|Test Case .* (passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
+          if ! grep -q "TEST SUCCEEDED" build/test.log; then
+            grep -E "error:|failed" build/test.log | sort -u | head -300
+            exit 1
+          fi
+    artifacts:
+      - build/test.log
+      - build/tests.xcresult
